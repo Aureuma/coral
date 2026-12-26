@@ -14,9 +14,8 @@ private final class GatewayEntry {
     var deadline = Instant(.zero)
     /// The limit that `deadline` stands for, named when it passes.
     var limit = Duration.zero
-    /// When the caller handed it over, and whether it had to wait for a start since.
+    /// When the caller handed it over: the queue wait counts from here.
     var asked = Instant(.zero)
-    var waitedForStart = false
     var resends = 0
     var callerGone = false
     var continuation: CheckedContinuation<JudgeOutcome, Never>?
@@ -57,10 +56,12 @@ public actor JudgeGateway: Judge {
     /// rate-limit answer plus omp's fallback attempt needs more than the
     /// default wait; the policy setting exists to allow for that.
     static let maxConfiguredWait: Duration = .seconds(30)
-    /// What an alert waits at most for a start and an answer together: the
-    /// wait plus this start allowance, and never less than 10 seconds.
-    static let maxTotal: Duration = .seconds(10)
-    static let startAllowance: Duration = .seconds(3)
+    /// How long a request may wait in the queue behind `maxUnanswered` sent
+    /// requests (and for the gateway to start) before it fails unsent. The
+    /// wait for an answer counts from when the request is sent, so the worst
+    /// total, queue plus wait, stays clearly below the listener watchdog's
+    /// 90 seconds: at most 40 + 30.
+    static let maxQueueWait: Duration = .seconds(40)
     static let idleExit: Duration = .seconds(600)
     static let cleanPath = "/opt/homebrew/bin:/usr/bin:/bin"
     static let stoppedText = "judge gateway stopped"
@@ -69,7 +70,6 @@ public actor JudgeGateway: Judge {
     private let omp: String
     private let model: String
     private let waitLimit: Duration
-    private let totalLimit: Duration
     private let idleLimit: Duration
     private let clock: any MonotonicClock
     private let parentEnvironment: [String: String]
@@ -101,7 +101,6 @@ public actor JudgeGateway: Judge {
         self.omp = omp
         self.model = model
         self.waitLimit = waitLimit
-        totalLimit = max(Self.maxTotal, waitLimit + Self.startAllowance)
         self.idleLimit = idleLimit
         self.clock = clock
         self.parentEnvironment = parentEnvironment
@@ -132,7 +131,7 @@ public actor JudgeGateway: Judge {
         }
         for entry in entries { entry.asked = clock.now }
         queued.append(contentsOf: entries)
-        if session?.ready != true { awaitStart() }
+        armQueueWaits()
         await pump()
         var outcomes: [JudgeOutcome] = []
         outcomes.reserveCapacity(entries.count)
@@ -226,7 +225,7 @@ public actor JudgeGateway: Judge {
                 await waitUntilSessionGone()
                 continue
             }
-            if session?.ready != true { awaitStart() }
+            armQueueWaits()
             guard await ensureSession() else { return }
             guard let session, session.ready, !session.ending else {
                 await waitUntilSessionGone()
@@ -251,14 +250,8 @@ public actor JudgeGateway: Judge {
             entry.generation = session.generation
             entry.order = nextOrder
             entry.timeoutTask?.cancel()
-            let now = clock.now
-            entry.deadline = now.advanced(by: waitLimit)
+            entry.deadline = clock.now.advanced(by: waitLimit)
             entry.limit = waitLimit
-            let total = entry.asked.advanced(by: totalLimit)
-            if entry.waitedForStart, total > now, total < entry.deadline {
-                entry.deadline = total
-                entry.limit = totalLimit
-            }
             sent[id] = entry
             armTimeout(entry)
             touchActivity()
@@ -279,12 +272,12 @@ public actor JudgeGateway: Judge {
         }
     }
 
-    /// Nothing can be handed over yet: the total wait of what is queued runs.
-    private func awaitStart() {
+    /// Every queued request gets its queue wait, also behind a full batch of
+    /// sent ones: expiry while queued fails it unsent, named by this limit.
+    private func armQueueWaits() {
         for entry in queued where entry.timeoutTask == nil {
-            entry.waitedForStart = true
-            entry.deadline = entry.asked.advanced(by: totalLimit)
-            entry.limit = totalLimit
+            entry.deadline = entry.asked.advanced(by: Self.maxQueueWait)
+            entry.limit = Self.maxQueueWait
             armTimeout(entry)
         }
     }
@@ -308,11 +301,6 @@ public actor JudgeGateway: Judge {
         } else if let index = queued.firstIndex(where: { $0.token == token }),
             queued[index].deadline == deadline
         {
-            // Behind other requests of a ready gateway nothing is being started: it waits its turn.
-            guard session?.ready != true else {
-                queued[index].timeoutTask = nil
-                return
-            }
             expire(queued.remove(at: index))
             if let session, !session.ready {
                 Task { await self.endProcess(.overdue) }
@@ -519,6 +507,7 @@ public actor JudgeGateway: Judge {
                 resolve(entry, .dropped(Self.stoppedText))
             } else if entry.resends < 1 {
                 entry.resends += 1
+                entry.asked = clock.now
                 requeue.append(entry)
             } else if cause == .stampChange || cause == .overdue {
                 entry.callerGone = true
@@ -529,6 +518,7 @@ public actor JudgeGateway: Judge {
             }
         }
         if !requeue.isEmpty { queued = requeue + queued }
+        armQueueWaits()
         if !ended.ready {
             // It never took a request. One that keeps exiting fails the waiting like one that exits
             // with them.

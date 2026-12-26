@@ -397,8 +397,8 @@ struct JudgeGatewayTests {
         await rig.gateway.shutdown()
     }
 
-    @Test("an alert waits at most 10 s for a start and an answer together")
-    func startAndAnswerTogether() async throws {
+    @Test("C10.25: the answer wait counts from being sent, the queue wait from being asked")
+    func sentWaitStartsAtSend() async throws {
         let clock = FakeClock()
         let rig = try Rig(waitLimit: .seconds(7), clock: clock)
         try rig.setMode("hang")
@@ -406,18 +406,21 @@ struct JudgeGatewayTests {
         clock.advance(by: .seconds(8))
         try finishStart(rig)
         try #require(await rig.waitUntil { !rig.requests().isEmpty })
-        clock.advance(by: .seconds(2))
-        #expect(failedText(of: await call.value[0]) == "judge timed out after 10s")
+        clock.advance(by: .seconds(6))
+        clock.advance(by: .milliseconds(900))
+        clock.advance(by: .milliseconds(200))
+        #expect(failedText(of: await call.value[0]) == "judge timed out after 7s")
         await rig.gateway.shutdown()
     }
 
-    @Test("a gateway that never gets ready fails the alert after 10 s and is ended")
+    @Test("a gateway that never gets ready fails the alert after the 40 s queue wait and is ended")
     func neverReady() async throws {
         let clock = FakeClock()
         let rig = try Rig(waitLimit: .seconds(7), clock: clock)
         let call = try await slowStart(rig)
-        clock.advance(by: .seconds(10))
-        #expect(failedText(of: await call.value[0]) == "judge timed out after 10s")
+        clock.advance(by: .seconds(40))
+        clock.advance(by: .milliseconds(200))
+        #expect(failedText(of: await call.value[0]) == "judge timed out after 40s")
         #expect(rig.requests().isEmpty)
         #expect(await rig.waitUntil { rig.pids().allSatisfy { !processAlive($0) } })
         await rig.gateway.shutdown()
@@ -599,6 +602,73 @@ struct JudgeGatewayTests {
         clock.advance(by: .milliseconds(200))
         let slowOutcomes = await slow.value
         try #require(failedText(of: slowOutcomes[0])?.contains("30s") == true)
+        await rig.gateway.shutdown()
+    }
+
+    @Test("C10.26: 35 requests queued behind a slow first batch are sent and judged once it clears")
+    func queuedBehindSlowBatch() async throws {
+        let clock = FakeClock()
+        let rig = try Rig(clock: clock, timeoutSeconds: 30)
+        try rig.setMode("hang")
+        let done = Locked(0)
+        let tasks = (0..<35).map { index in
+            Task {
+                let outcomes = await rig.gateway.judge([judgeQuery(host: "h\(index).example")])
+                done.update { $0 += 1 }
+                return outcomes
+            }
+        }
+        try #require(await rig.waitUntil { rig.requests().count >= 4 })
+        clock.advance(by: .seconds(10))
+        try rig.setMode("answer")
+        clock.advance(by: .seconds(20))
+        clock.advance(by: .milliseconds(200))
+        try #require(await rig.waitUntil(.seconds(10)) { done.value == 35 })
+        var failed30 = 0
+        var answered = 0
+        for task in tasks {
+            let outcomes = await task.value
+            if failedText(of: outcomes[0])?.contains("30s") == true { failed30 += 1 }
+            if scores(of: outcomes[0]) != nil { answered += 1 }
+        }
+        #expect(failed30 == 4)
+        #expect(answered == 31)
+        #expect(rig.requests().count == 35)
+        await rig.gateway.shutdown()
+    }
+
+    @Test("C10.27: 35 requests against a judge that never answers are decided within queue plus wait")
+    func neverAnswersQueue() async throws {
+        let clock = FakeClock()
+        let rig = try Rig(clock: clock, timeoutSeconds: 30)
+        try rig.setMode("hang")
+        let done = Locked(0)
+        let tasks = (0..<35).map { index in
+            Task {
+                let outcomes = await rig.gateway.judge([judgeQuery(host: "h\(index).example")])
+                done.update { $0 += 1 }
+                return outcomes
+            }
+        }
+        try #require(await rig.waitUntil { rig.requests().count >= 4 })
+        clock.advance(by: .seconds(30))
+        clock.advance(by: .milliseconds(200))
+        try #require(await rig.waitUntil(.seconds(10)) { rig.requests().count >= 8 })
+        clock.advance(by: .seconds(10))
+        clock.advance(by: .milliseconds(200))
+        clock.advance(by: .seconds(20))
+        clock.advance(by: .milliseconds(200))
+        try #require(await rig.waitUntil(.seconds(10)) { done.value == 35 })
+        var failed30 = 0
+        var failed40 = 0
+        for task in tasks {
+            let outcomes = await task.value
+            if failedText(of: outcomes[0])?.contains("30s") == true { failed30 += 1 }
+            if failedText(of: outcomes[0])?.contains("40s") == true { failed40 += 1 }
+        }
+        #expect(failed30 == 8)
+        #expect(failed40 == 27)
+        #expect(rig.requests().count == 8)
         await rig.gateway.shutdown()
     }
 

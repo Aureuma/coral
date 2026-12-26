@@ -27,7 +27,7 @@ File: `~/.config/coral/policy.toml` (TOML). Coral never overwrites it. The whole
 | `shared_hosts` | [string] | [] | Extra suffixes where anyone can rent a name (§1.9) |
 | `[judge] omp` | string | `"omp"` | Judge program, non-empty. A leading `~/` is the home folder; `~` anywhere else is literal |
 | `[judge] model` | string | `"@judge"` | Non-blank |
-| `[judge] timeout_seconds` | int 1 to 300 | 20 | The cap stops a setting that waits for ever. A caller waits at most this many seconds (at most 30) from handing the request to a ready gateway, and that plus 3 s (at least 10 s) for a start and the answer together (§3.4). A rate-limit answer and omp's fallback attempt need the larger wait |
+| `[judge] timeout_seconds` | int 1 to 300 | 20 | The cap stops a setting that waits for ever. The wait for an answer counts from when a request is sent to the ready gateway, at most this many seconds (at most 30; 7 s when no policy timeout applies); waiting in the queue behind sent requests has its own 40 s limit, so the worst total is at most 70 s (§3.4). A rate-limit answer and omp's fallback attempt need the larger wait |
 | `[cutoffs] block_telemetry` | 0 to 1 | 0.75 | Block at or above this score |
 | `[cutoffs] block_forbidden` | 0 to 1 | 0.70 | |
 | `[cutoffs] allow_telemetry_max` | 0 to 1 | 0.10 | |
@@ -287,14 +287,15 @@ Failure texts: `failed to start judge <path>: <e>`, `judge timed out after Ns`, 
 | Constant | Value | Reason |
 |---|---|---|
 | Unanswered requests | 4, abandoned ones included | Bounds memory and load; a request whose caller gave up still occupies the gateway |
-| Caller's wait | at most 7 s from handing the request to a ready gateway, and at most 10 s for a start and the answer together | A connection is waiting; the objective is an answer within 10 s |
+| Caller's wait once sent | the policy `timeout_seconds` (at most 30 s; 7 s when no policy timeout applies), counted from when the request is sent | A rate-limit answer plus omp's fallback attempt can need the larger wait |
+| Queue wait | at most 40 s from being asked, until sent; worst total 70 s, below the listener watchdog's 90 s | Requests behind a slow batch must still be sent and judged, never silently expire unsent at the sent wait's deadline |
 | All 4 overdue | the process is ended within 5 s, waiting requests are sent to a new one | A stuck gateway must not block for ever |
 | Line length | 1 MiB | Memory |
 | Error message | 200 characters | Logs |
 | Idle exit | 10 min | An idle gateway holds hundreds of megabytes |
 | Names per judge call | 12 | Bounds one alert |
 
-Requests beyond 4 wait, oldest first, and their 7 s start when they are sent. The gateway is ready once its banner came; nothing is sent before. A request that waits for a start fails 10 s after it was asked, and a gateway that is not ready by then is ended. One that exits before its banner is started once more.
+Requests beyond 4 wait, oldest first, and their answer wait starts only when they are sent. The gateway is ready once its banner came; nothing is sent before. A request still queued 40 s after it was asked fails unsent at that limit ("judge timed out after 40s"), and a gateway that is not ready by then is ended. One that exits before its banner is started once more.
 
 ### 3.5 What is sent
 
@@ -501,7 +502,7 @@ Dropped: there is one switch and no pause.
 
 ### 8.9 `judge`
 
-Reads the policy and, unless `--signer` is given, the program file; presses and records nothing. A missing policy is the error of §1.7. Options: `--path` and `--host` and `--port` (1 to 65535) required; `--program` (default: the file name; needs `--path`); `--protocol tcp|udp` (informational); `--signer apple|ad-hoc|unsigned|<authority>` (default: as read from the file, else unsigned); `--file <jsonl>` (objects `label?, program?, path, host, port, protocol?, signer?`; blank lines skipped; a bad line is `file:N: not a case object`); `--json`. It waits like the listener (at most 7 s per request). Judge errors exit 0. Notes, such as the `allow_all` warning, go to standard error.
+Reads the policy and, unless `--signer` is given, the program file; presses and records nothing. A missing policy is the error of §1.7. Options: `--path` and `--host` and `--port` (1 to 65535) required; `--program` (default: the file name; needs `--path`); `--protocol tcp|udp` (informational); `--signer apple|ad-hoc|unsigned|<authority>` (default: as read from the file, else unsigned); `--file <jsonl>` (objects `label?, program?, path, host, port, protocol?, signer?`; blank lines skipped; a bad line is `file:N: not a case object`); `--json`. It waits like the listener (the sent wait plus at most 40 s queued). Judge errors exit 0. Notes, such as the `allow_all` warning, go to standard error.
 
 Who the program is (`identity`):
 
