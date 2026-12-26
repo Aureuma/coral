@@ -1,5 +1,6 @@
 import CoralCore
 import CryptoKit
+import Darwin
 import Foundation
 import Security
 
@@ -425,7 +426,7 @@ public struct AppBundleInstaller: Sendable {
         try recover()
         try buildStaging(sourceExecutable: sourceExecutable)
         do {
-            for old in [layout.app, previous].compactMap({ $0 }) where fileExists(old) {
+            for old in [layout.app, previous].compactMap({ $0 }) where Self.pathExists(old) {
                 try checkReplacement(of: old)
             }
         } catch {
@@ -442,7 +443,7 @@ public struct AppBundleInstaller: Sendable {
 
         let home = layout.app
         let backup = backupApp
-        if fileExists(home) {
+        if Self.pathExists(home) {
             try move(home, backup)
         }
         try onStep(.oldMovedAside)
@@ -450,7 +451,7 @@ public struct AppBundleInstaller: Sendable {
         do {
             try move(stagingApp, home)
         } catch {
-            if fileExists(backup) { try? FileManager.default.moveItem(at: backup, to: home) }
+            if Self.pathExists(backup) { try? FileManager.default.moveItem(at: backup, to: home) }
             throw error
         }
         try onStep(.newMovedIn)
@@ -459,12 +460,12 @@ public struct AppBundleInstaller: Sendable {
             try signer.verifyStrict(bundle: home)
         } catch {
             try? FileManager.default.removeItem(at: home)
-            if fileExists(backup) { try? FileManager.default.moveItem(at: backup, to: home) }
+            if Self.pathExists(backup) { try? FileManager.default.moveItem(at: backup, to: home) }
             throw error
         }
         try onStep(.installedVerified)
 
-        if fileExists(backup) { try FileManager.default.removeItem(at: backup) }
+        if Self.pathExists(backup) { try FileManager.default.removeItem(at: backup) }
     }
 
     /// Throws unless the staged bundle keeps what the installed app was granted: the same team,
@@ -492,22 +493,45 @@ public struct AppBundleInstaller: Sendable {
     }
 
     /// Whether a swap was broken off and left a bundle beside the app.
-    public var isInterrupted: Bool { fileExists(backupApp) || fileExists(stagingApp) }
+    public var isInterrupted: Bool { Self.pathExists(backupApp) || Self.pathExists(stagingApp) }
+
+    /// Whether anything is at `url`, a dangling symbolic link included. Existence checks that
+    /// follow links would call a dangling link's place empty, and the swap then fails on it.
+    static func pathExists(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path(percentEncoded: false), &info) == 0
+    }
+
+    /// Throws unless `url` is free of a dangling symbolic link. Such a link is noticed before
+    /// anything is unregistered or moved and stays where it is; the next install, once it is
+    /// moved away, finishes whatever an earlier run left behind.
+    static func checkNotDanglingSymlink(at url: URL) throws {
+        var info = stat()
+        let path = url.path(percentEncoded: false)
+        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFLNK,
+            !FileManager.default.fileExists(atPath: path)
+        else { return }
+        throw AppBundleError(
+            "\(path) is a symbolic link whose target is not there, so nothing was changed; "
+                + "move or delete the link, then run `coral install` again")
+    }
 
     /// Finishes an interrupted swap: the old app comes back when the new one never landed, the
     /// backup goes when it did, and a half-built staging bundle never survives. A bundle whose
     /// signature is not Coral's — or, when the app is there, not of its team — is neither moved
     /// nor deleted: named in the refusal, it stays where it is for its owner to move away.
     public func recover() throws {
-        if fileExists(backupApp) {
-            try verifiedSignature(of: backupApp, sameTeamAs: fileExists(layout.app) ? layout.app : nil)
-            if fileExists(layout.app) {
+        try Self.checkNotDanglingSymlink(at: layout.app)
+        if Self.pathExists(backupApp) {
+            try verifiedSignature(
+                of: backupApp, sameTeamAs: Self.pathExists(layout.app) ? layout.app : nil)
+            if Self.pathExists(layout.app) {
                 try FileManager.default.removeItem(at: backupApp)
             } else {
                 try FileManager.default.moveItem(at: backupApp, to: layout.app)
             }
         }
-        if fileExists(stagingApp) {
+        if Self.pathExists(stagingApp) {
             try verifiedSignature(of: stagingApp, sameTeamAs: nil)
             try FileManager.default.removeItem(at: stagingApp)
         }

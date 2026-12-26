@@ -467,6 +467,53 @@ private struct Crash: Error {}
         #expect(!exists(layout.app))
     }
 
+    @Test("A dangling link at the app path stops the install before anything changes")
+    func danglingSymlinkAtAppPath() throws {
+        let folder = try TemporaryFolder()
+        let home = folder.url
+        let layout = InstallLayout.former(home: home)
+        _ = try makeInstaller(
+            home: home, layout: layout, driver: FakeServiceDriver(),
+            source: try source(in: folder, content: "v1")
+        ).install()
+        try setSwitch(true, home: home, layout: layout)
+        // A leftover staging bundle from an earlier broken run, and a dangling link for the app.
+        try FileManager.default.createDirectory(
+            at: layout.stagingApp.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
+        try Data("leftover".utf8).write(to: layout.stagingApp.appending(path: "Contents/MacOS/coral"))
+        try FileManager.default.removeItem(at: layout.app)
+        try FileManager.default.createSymbolicLink(
+            atPath: layout.app.path(), withDestinationPath: "/nonexistent/coral")
+        let driver = FakeServiceDriver()
+        driver.state.update { $0.status = .enabled }
+
+        let error = #expect(throws: (any Error).self) {
+            _ = try makeInstaller(
+                home: home, layout: layout, driver: driver,
+                source: try source(in: folder, content: "v2")).install()
+        }
+
+        let text = String(describing: try #require(error))
+        #expect(text.contains(layout.app.path()))
+        #expect(text.contains("symbolic link"))
+        #expect(driver.state.value.unregisterCalls == 0)
+        #expect(driver.state.value.registerCalls == 0)
+        #expect(
+            (try? FileManager.default.destinationOfSymbolicLink(atPath: layout.app.path()))
+                == "/nonexistent/coral")
+        #expect(FileManager.default.fileExists(atPath: layout.stagingApp.path()))
+
+        // The link moved away as the error says, the next install finishes the leftovers.
+        try FileManager.default.removeItem(at: layout.app)
+        _ = try makeInstaller(
+            home: home, layout: layout, driver: driver,
+            source: try source(in: folder, content: "v2")).install()
+
+        #expect(try binaryText(at: layout) == "v2")
+        #expect(!FileManager.default.fileExists(atPath: layout.stagingApp.path()))
+        #expect(driver.state.value.status == .enabled)
+    }
+
     @Test("An app set aside by an interrupted swap still names its data folder")
     func backupNamesDataFolder() throws {
         let folder = try TemporaryFolder()

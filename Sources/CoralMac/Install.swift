@@ -145,10 +145,11 @@ public struct CoralInstaller: Sendable {
     /// Installs or updates this layout. Returns one line per fact, for the
     /// command to print, and then the next steps.
     public func install() throws -> [String] {
+        try AppBundleInstaller.checkNotDanglingSymlink(at: layout.app)
         try checkDestination()
         var lines = try finishInterruptedSwap()
         let moving = appToMove
-        let existed = FileManager.default.fileExists(atPath: layout.app.path(percentEncoded: false))
+        let existed = AppBundleInstaller.pathExists(layout.app)
         // From a Homebrew keg, `coral` on PATH is Homebrew's, so no link is made.
         let fromHomebrew = HomebrewCopy(executable: sourceExecutable) != nil
         let linking = layout.makeLink && !fromHomebrew
@@ -335,6 +336,7 @@ public struct CoralInstaller: Sendable {
     /// Recovers a swap an earlier run broke off and registers the job of the app that is there
     /// again, so that a later refusal does not leave it without its listener.
     public func finishInterruptedSwap() throws -> [String] {
+        try AppBundleInstaller.checkNotDanglingSymlink(at: layout.app)
         var places = [(layout, service)]
         if replacesFormer { places.append((former, formerService)) }
         var interrupted = false
