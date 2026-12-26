@@ -70,8 +70,10 @@ public struct AppRelay: Sendable {
 
     /// Whether this process is the app Launch Services started, which answers itself. A process
     /// started from a terminal acts with the terminal's permissions and has to ask the app.
+    /// A `--reply-to` file proves nothing by itself: a terminal can pass one by hand, so it
+    /// counts only with Coral's bundle identity, which only an app Launch Services started has.
     public static func runsHere(replyTo: String?, parent: pid_t = getppid()) -> Bool {
-        replyTo != nil || (parent == 1 && SystemNotificationCenter.insideAppBundle())
+        parent == 1 && Bundle.main.bundleIdentifier == CoralBundle.identifier
     }
 
     /// The lines the app printed for `arguments`. Fails when there is no installed app, when the

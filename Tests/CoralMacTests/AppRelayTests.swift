@@ -166,9 +166,11 @@ private final class FakeLauncher: AppLaunching, Sendable {
         #expect(try JSONDecoder().decode(AppReply.self, from: Data(contentsOf: file)).error == "no")
     }
 
-    @Test("Only a process Launch Services started, or one given a reply file, answers itself")
+    @Test("Only a process Launch Services started as Coral answers itself")
     func runsHere() {
-        #expect(AppRelay.runsHere(replyTo: "/tmp/x", parent: 500))
+        // A reply file alone proves nothing: a terminal can pass one by hand.
+        #expect(!AppRelay.runsHere(replyTo: "/tmp/x", parent: 500))
         #expect(!AppRelay.runsHere(replyTo: nil, parent: 500))
+        #expect(!AppRelay.runsHere(replyTo: "/tmp/x", parent: 1))
     }
 }
