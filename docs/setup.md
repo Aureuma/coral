@@ -269,7 +269,10 @@ records and log, not the policy: every installation reads the same one.
   command it names, the Homebrew `coral install`.
 - Install warns that it signed the app ad hoc. Stop the setup: such a build never presses
   anything. Fix the certificate and install again.
-- The certificate expired. Create a new one in the same team and install again.
+- The certificate expired. Coral signs the app without a timestamp, so after the certificate
+  expires the installed app may stop verifying and an update may refuse with a signature error.
+  Renew the certificate and run `coral install` again before it expires, to sign the app anew
+  under the same team.
 - Install refuses to replace the app. It will not replace a signed app with one of another
   team or with an ad hoc one, and leaves the old app and its background job in place. To replace
   it anyway, back it up, run `coral uninstall`, move the app away and install again.
