@@ -726,6 +726,36 @@ private struct Driver {
         #expect(d.standing(w) == .open)
     }
 
+    @Test func f16b_judgeDownUnderAllowAllStillNotifiesOnce() {
+        var d = Driver()
+        d.wantJudge = true
+        d.judgeAnswers = [.failed("gateway down")]
+        // allow_all: a failure is decided at once (fallback Allow), never retried.
+        d.decideHook = { input in
+            if let judged = input.judged,
+                judged.contains(where: { if case .failed = $0 { true } else { false } })
+            {
+                return .decided(
+                    Decision(
+                        verdict: .allow, source: .fallback,
+                        reason: "the judge failed: gateway down; on_undecided presses Allow for 1 hour",
+                        duration: .hours(1)))
+            }
+            return nil
+        }
+        d.start()
+        for index in 1...40 {
+            let w = token(UInt64(index))
+            d.addWindow(
+                w, snapshot: makeSnapshot(w, stamp: "10:00:\(String(format: "%02d", index % 60))"))
+            d.tick(seconds: index == 1 ? 0 : 30)
+        }
+        let outages = d.allEffects.filter { if case .notify(.judgeUnreachable) = $0 { true } else { false } }
+        #expect(outages.count == 1)
+        #expect(d.book.judgeDownSince != nil)
+        #expect(d.book.judgeError == "gateway down")
+    }
+
     @Test func f17_leftByJudgeThenProgramEndsClosed() {
         var d = Driver()
         d.wantJudge = true

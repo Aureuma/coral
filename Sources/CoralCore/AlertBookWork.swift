@@ -283,7 +283,7 @@ extension AlertBook {
         entries[index].stage = .decide
     }
 
-    mutating func judged(_ ticket: Ticket, _ outcomes: [JudgeOutcome]) {
+    mutating func judged(_ ticket: Ticket, _ outcomes: [JudgeOutcome], now: Instant) {
         guard let at = judgeCalls.firstIndex(where: { $0.ticket == ticket }) else { return }
         let call = judgeCalls.remove(at: at)
         asked.removeAll { $0.work == .judge && $0.ticket == ticket }
@@ -291,6 +291,14 @@ extension AlertBook {
             judgeDownSince = nil
             judgeError = nil
             judgeOutageReported = false
+        } else if let failed = outcomes.first(where: { if case .failed = $0 { true } else { false } }),
+            case .failed(let why) = failed
+        {
+            // Under allow_all a failure is decided at once, so the retry path
+            // never marks the outage; record it here so status and the
+            // 10-minute notice still report a judge that stays down.
+            if judgeDownSince == nil { judgeDownSince = now }
+            judgeError = why
         }
         for waiter in call.waiters {
             guard let index = fitting(waiter.number, generation: waiter.generation, policy: ticket.policy)

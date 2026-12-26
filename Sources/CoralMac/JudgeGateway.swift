@@ -51,9 +51,16 @@ private enum EndCause {
 /// The judge process: one warm `omp auth-gateway stdio`, requests told apart by id.
 public actor JudgeGateway: Judge {
     static let maxUnanswered = 4
+    /// The wait used when no policy timeout is supplied.
     static let maxWait: Duration = .seconds(7)
-    /// What an alert waits at most for a start and an answer together.
+    /// The longest wait a policy `timeout_seconds` can ask for. A provider
+    /// rate-limit answer plus omp's fallback attempt needs more than the
+    /// default wait; the policy setting exists to allow for that.
+    static let maxConfiguredWait: Duration = .seconds(30)
+    /// What an alert waits at most for a start and an answer together: the
+    /// wait plus this start allowance, and never less than 10 seconds.
     static let maxTotal: Duration = .seconds(10)
+    static let startAllowance: Duration = .seconds(3)
     static let idleExit: Duration = .seconds(600)
     static let cleanPath = "/opt/homebrew/bin:/usr/bin:/bin"
     static let stoppedText = "judge gateway stopped"
@@ -94,7 +101,7 @@ public actor JudgeGateway: Judge {
         self.omp = omp
         self.model = model
         self.waitLimit = waitLimit
-        totalLimit = Self.maxTotal
+        totalLimit = max(Self.maxTotal, waitLimit + Self.startAllowance)
         self.idleLimit = idleLimit
         self.clock = clock
         self.parentEnvironment = parentEnvironment
@@ -106,7 +113,8 @@ public actor JudgeGateway: Judge {
     ) {
         self.init(
             omp: settings.omp, model: settings.model,
-            waitLimit: min(.seconds(settings.timeoutSeconds), Self.maxWait),
+            waitLimit: min(
+                max(.seconds(settings.timeoutSeconds), .seconds(1)), Self.maxConfiguredWait),
             idleLimit: Self.idleExit, clock: clock, parentEnvironment: parentEnvironment)
     }
 

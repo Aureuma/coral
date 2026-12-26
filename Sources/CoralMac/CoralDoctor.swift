@@ -142,8 +142,8 @@ public struct DoctorSources: Sendable {
     public var notificationStatus: @Sendable () async -> NotificationStatus
     /// The installed app's version; nil without an installed app.
     public var installedVersion: @Sendable () -> String?
-    /// Builds the judge for one run from the configured judge program and model.
-    public var makeJudge: @Sendable (_ omp: String, _ model: String) -> any Judge
+    /// Builds the judge for one run from the configured judge program, model and timeout.
+    public var makeJudge: @Sendable (_ omp: String, _ model: String, _ timeoutSeconds: Int) -> any Judge
     /// Finds a judge program by the configured name or path; nil when not found.
     public var judgePath: @Sendable (String) -> String?
 
@@ -153,7 +153,7 @@ public struct DoctorSources: Sendable {
         jobStatus: @escaping @Sendable () -> ListenerServiceStatus,
         signing: any SigningChecking,
         notificationStatus: @escaping @Sendable () async -> NotificationStatus,
-        makeJudge: @escaping @Sendable (_ omp: String, _ model: String) -> any Judge,
+        makeJudge: @escaping @Sendable (_ omp: String, _ model: String, _ timeoutSeconds: Int) -> any Judge,
         judgePath: @escaping @Sendable (String) -> String? = {
             CoralDoctor.resolveProgram($0, pathEnvironment: ProcessInfo.processInfo.environment["PATH"])
         },
@@ -180,7 +180,13 @@ public struct DoctorSources: Sendable {
             jobStatus: { ListenerService(layout: layout).status },
             signing: SecuritySigningChecker(),
             notificationStatus: notifications,
-            makeJudge: { JudgeGateway(omp: $0, model: $1) },
+            makeJudge: { omp, model, timeoutSeconds in
+                var settings = JudgeSettings()
+                settings.omp = omp
+                settings.model = model
+                settings.timeoutSeconds = timeoutSeconds
+                return JudgeGateway(settings: settings)
+            },
             installedVersion: { InstalledApp(bundle: layout.app)?.version })
     }
 }
@@ -350,7 +356,10 @@ public enum CoralDoctor {
                     fix: "install the judge (omp) or set [judge] omp in the policy"))
         }
         checks.append(
-            await judgeCallCheck(omp: ompName, model: modelName, found: ompPath != nil, sources: sources))
+            await judgeCallCheck(
+                omp: ompName, model: modelName,
+                timeoutSeconds: policy?.judge.timeoutSeconds ?? JudgeSettings().timeoutSeconds,
+                found: ompPath != nil, sources: sources))
         checks.append(
             judgeBlockCheck(
                 ompName: ompName, modelName: modelName, ompPath: ompPath, rules: rules,
@@ -469,7 +478,7 @@ public enum CoralDoctor {
     }
 
     private static func judgeCallCheck(
-        omp: String, model: String, found: Bool, sources: DoctorSources
+        omp: String, model: String, timeoutSeconds: Int, found: Bool, sources: DoctorSources
     ) async -> DoctorCheck {
         let name = "judge call"
         guard found else {
@@ -477,7 +486,7 @@ public enum CoralDoctor {
                 name: name, message: "one live judge call was not tried (judge program not found)",
                 fix: "install the judge (omp) or set [judge] omp in the policy")
         }
-        let judge = sources.makeJudge(omp, model)
+        let judge = sources.makeJudge(omp, model, timeoutSeconds)
         let query = JudgeQuery(
             program: "coral doctor", path: "coral doctor", signer: .unsigned, host: "example.com",
             port: 443, statement: "", about: "")

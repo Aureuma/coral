@@ -116,7 +116,7 @@ import Testing
         return DoctorSources(
             lulu: StubLuLu(value: lulu), rules: rules, jobStatus: { job }, signing: signing,
             notificationStatus: { await notifier.status() },
-            makeJudge: { _, _ in judge },
+            makeJudge: { _, _, _ in judge },
             judgePath: { name in
                 if let ompName, name == ompName { return CoralDoctorTests.judgePath }
                 return CoralDoctor.resolveProgram(

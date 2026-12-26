@@ -27,7 +27,7 @@ File: `~/.config/coral/policy.toml` (TOML). Coral never overwrites it. The whole
 | `shared_hosts` | [string] | [] | Extra suffixes where anyone can rent a name (§1.9) |
 | `[judge] omp` | string | `"omp"` | Judge program, non-empty. A leading `~/` is the home folder; `~` anywhere else is literal |
 | `[judge] model` | string | `"@judge"` | Non-blank |
-| `[judge] timeout_seconds` | int 1 to 300 | 20 | The cap stops a setting that waits for ever. A caller waits at most 7 s from handing the request to a ready gateway, and 10 s for a start and the answer together (§3.4), so larger values have no effect |
+| `[judge] timeout_seconds` | int 1 to 300 | 20 | The cap stops a setting that waits for ever. A caller waits at most this many seconds (at most 30) from handing the request to a ready gateway, and that plus 3 s (at least 10 s) for a start and the answer together (§3.4). A rate-limit answer and omp's fallback attempt need the larger wait |
 | `[cutoffs] block_telemetry` | 0 to 1 | 0.75 | Block at or above this score |
 | `[cutoffs] block_forbidden` | 0 to 1 | 0.70 | |
 | `[cutoffs] allow_telemetry_max` | 0 to 1 | 0.10 | |

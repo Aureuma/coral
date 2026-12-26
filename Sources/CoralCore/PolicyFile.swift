@@ -24,6 +24,8 @@ public struct JudgeSettings: Hashable, Sendable {
     public var omp = "omp"
     public var model = "@judge"
     public var timeoutSeconds = 20
+
+    public init() {}
 }
 
 /// One item of an entry's `hosts`.

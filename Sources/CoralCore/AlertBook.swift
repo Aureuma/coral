@@ -206,7 +206,7 @@ public struct AlertBook: Sendable {
         case .verified(let ticket, let outcome): verified(ticket, outcome, now: now)
         case .decided(let ticket, let answer): decided(ticket, answer, now: now)
         case .namesResolved(let ticket, let result): namesResolved(ticket, result)
-        case .judged(let ticket, let outcomes): judged(ticket, outcomes)
+        case .judged(let ticket, let outcomes): judged(ticket, outcomes, now: now)
         case .pressFinished(let report): pressFinished(report, now: now)
         case .watchChecked(let operation, let result): watchChecked(operation, result, now: now)
         }

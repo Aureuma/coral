@@ -538,7 +538,7 @@ struct JudgeGatewayTests {
         await rig.gateway.shutdown()
     }
 
-    @Test("C10.23: timeout_seconds caps the wait at 7 seconds and shortens it when smaller")
+    @Test("C10.23: timeout_seconds is honoured up to 30 seconds and shortens the wait when smaller")
     func timeoutSettings() async throws {
         let clock = FakeClock()
         let rig = try Rig(clock: clock, timeoutSeconds: 3)
@@ -569,9 +569,11 @@ struct JudgeGatewayTests {
         try #require(await capped.waitUntil { capped.requests().count >= 1 })
         cappedClock.advance(by: .milliseconds(6900))
         try #require(await capped.waitUntil(.milliseconds(200)) { cappedDone.value } == false)
+        cappedClock.advance(by: .seconds(13))
+        try #require(await capped.waitUntil(.milliseconds(200)) { cappedDone.value } == false)
         cappedClock.advance(by: .milliseconds(200))
         let cappedOutcomes = await cappedTask.value
-        try #require(failedText(of: cappedOutcomes[0])?.contains("7s") == true)
+        try #require(failedText(of: cappedOutcomes[0])?.contains("20s") == true)
         await capped.gateway.shutdown()
     }
 

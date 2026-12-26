@@ -8,7 +8,7 @@ Success means:
 
 - An open alert whose program is alive and verified is always answered, or deliberately left with a stated reason. None is ever forgotten.
 - Coral never presses without the checks below, and stops itself when a result does not match what it meant to do.
-- For one ordinary alert that nobody is touching, the button is pressed within 2 seconds when the policy decides and within 10 seconds when the judge is asked. Many alerts at once are measured separately. A press that waits for confirmation delays no decision, and delays other presses by at most its confirmation time; an unconfirmed Allow or Block for a running program stops Coral.
+- For one ordinary alert that nobody is touching, the button is pressed within 2 seconds when the policy decides and within 10 seconds when no policy judge timeout is set, otherwise within the policy judge timeout plus 3 seconds when the judge is asked. Many alerts at once are measured separately. A press that waits for confirmation delays no decision, and delays other presses by at most its confirmation time; an unconfirmed Allow or Block for a running program stops Coral.
 
 Out of scope: reviewing LuLu's passive-mode blocks, editing or replacing LuLu's rules file, restarting LuLu, a root helper, a menu bar app or settings window, an App Store version, Intel Macs, macOS before 27.
 
@@ -270,7 +270,7 @@ A record says "allow" or "block" only for a press Coral made and confirmed.
 
 ## 10. Judge scheduling and names
 
-- The gateway and its limits are in `spec-core.md` §3: at most 4 unanswered requests, oldest first. A caller waits at most 7 s from handing the request to a ready gateway, and 10 s for a start and the answer together.
+- The gateway and its limits are in `spec-core.md` §3: at most 4 unanswered requests, oldest first. A caller waits at most the policy judge timeout (at most 30 s; 7 s when no policy timeout applies) from handing the request to a ready gateway, and that plus 3 s (at least 10 s) for a start and the answer together.
 - Identical alerts (path, signer, key, host, port) share one judge call.
 - Failures under `leave` are retried after 1, 3 and 30 s, then every 5 minutes, while the alert is open. Failures are never saved as answers. Under `allow_all` a failure is decided at once (Allow for 1 hour). A request dropped for technical reasons is never a failure.
 - A judge call or name lookup never runs on the listener's queue.
