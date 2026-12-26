@@ -61,6 +61,8 @@ private final class FakeServiceDriver: ListenerServiceDriving, Sendable {
         var unusable = false
         var failStop = false
         var failRegister = false
+        /// The next registrations fail, then they work again.
+        var failRegisterTimes = 0
     }
 
     let state = Locked(State())
@@ -70,6 +72,12 @@ private final class FakeServiceDriver: ListenerServiceDriving, Sendable {
 
     func register() throws {
         log?.update { $0.append("register") }
+        if state.value.failRegisterTimes > 0 {
+            state.update { $0.failRegisterTimes -= 1 }
+            throw NSError(
+                domain: "FakeService", code: 3,
+                userInfo: [NSLocalizedDescriptionKey: "fake register failed"])
+        }
         if state.value.failRegister {
             throw NSError(
                 domain: "FakeService", code: 3,
@@ -611,8 +619,27 @@ private struct Crash: Error {}
                 == move.old.app.appending(path: "Contents/MacOS/coral").path())
     }
 
-    @Test(
-        "A move broken off at any step leaves an app, and the next install finishes it",
+    @Test("A failed registration after a move with an app already in place sends the move back too")
+    func moveRegistrationFailsWithExistingApp() throws {
+        let move = try Move()
+        try installed(move)
+        // An app already in the final place, under another home's data.
+        let otherHome = move.folder.url.appending(path: "otherhome")
+        try FileManager.default.createDirectory(at: otherHome, withIntermediateDirectories: true)
+        _ = try makeInstaller(
+            home: otherHome, layout: move.new, driver: move.newDriver,
+            source: try source(in: move.folder, content: "current")).install()
+        move.newDriver.state.update { $0.failRegister = true; $0.status = .enabled }
+
+        let error = #expect(throws: InstallError.self) {
+            try mover(move, source: try source(in: move.folder, content: "new")).install()
+        }
+
+        #expect(error?.description.contains("stays in use") == true)
+        try expectOldStillInUse(move)
+    }
+
+    @Test("A move broken off at any step leaves an app, and the next install finishes it",
         arguments: [SwapStep.stagingReady, .oldMovedAside, .newMovedIn, .installedVerified])
     func moveBrokenOff(step: SwapStep) throws {
         let move = try Move()
@@ -1009,6 +1036,56 @@ private struct Crash: Error {}
         #expect(text.contains("switch unchanged: on"))
         #expect(text.contains("policy already exists"))
         #expect(!swapFails || text.contains("Crash"))
+    }
+
+    @Test("A first failed registration is tried once more, replacing a stale job")
+    func failedRegistrationRetried() throws {
+        let folder = try TemporaryFolder()
+        let home = folder.url
+        let layout = InstallLayout.former(home: home)
+        _ = try makeInstaller(
+            home: home, layout: layout, driver: FakeServiceDriver(),
+            source: try source(in: folder, content: "v1")
+        ).install()
+        try setSwitch(true, home: home, layout: layout)
+        let driver = FakeServiceDriver()
+        driver.state.update { $0.status = .enabled; $0.failRegisterTimes = 1 }
+
+        let lines = try makeInstaller(
+            home: home, layout: layout, driver: driver,
+            source: try source(in: folder, content: "v2")).install()
+
+        #expect(try binaryText(at: layout) == "v2")
+        #expect(driver.state.value.status == .enabled)
+        #expect(driver.state.value.registerCalls == 1)
+        #expect(lines.contains("switch unchanged: on"))
+    }
+
+    @Test("A registration that keeps failing says the listener is not running and to install again")
+    func failedRegistrationSaysNotRunning() throws {
+        let folder = try TemporaryFolder()
+        let home = folder.url
+        let layout = InstallLayout.former(home: home)
+        _ = try makeInstaller(
+            home: home, layout: layout, driver: FakeServiceDriver(),
+            source: try source(in: folder, content: "v1")
+        ).install()
+        try setSwitch(true, home: home, layout: layout)
+        let driver = FakeServiceDriver()
+        driver.state.update { $0.status = .enabled; $0.failRegister = true }
+
+        let error = #expect(throws: (any Error).self) {
+            _ = try makeInstaller(
+                home: home, layout: layout, driver: driver,
+                source: try source(in: folder, content: "v2")).install()
+        }
+
+        let text = String(describing: try #require(error))
+        #expect(text.contains("fake register failed"))
+        #expect(text.contains("not running"))
+        #expect(text.contains("coral install"))
+        #expect(try binaryText(at: layout) == "v2")
+        #expect(driver.state.value.status == .notRegistered)
     }
 }
 

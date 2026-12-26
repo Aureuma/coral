@@ -216,10 +216,25 @@ public struct CoralInstaller: Sendable {
             }
             lines.append(registrationLine(status))
         } catch {
-            guard let moving, !existed else {
-                throw failure(["the new app is in place, but: \(error)"], after: lines, switchLine)
+            if let moving {
+                // The former app is still there: it is removed only after a registration
+                // worked, so the move can always go back.
+                throw failure(backOut(to: moving, because: error), after: lines, switchLine)
             }
-            throw failure(backOut(to: moving, because: error), after: lines, switchLine)
+            // No former app to go back to: try once more, replacing a stale job.
+            do {
+                let status = try service.register(replacingStale: true)
+                if status != .enabled, status != .requiresApproval {
+                    throw ListenerServiceError("macOS does not list the job after registering it")
+                }
+                lines.append(registrationLine(status))
+            } catch let second {
+                throw failure(
+                    [
+                        "the new app is in place, but its background job could not be registered: \(error)",
+                        "the listener is not running (\(second)); run `coral install` again to register it",
+                    ], after: lines, switchLine)
+            }
         }
         if let moving { lines += remove(former: moving) }
 
@@ -260,6 +275,11 @@ public struct CoralInstaller: Sendable {
             _ = try formerService.register(replacingStale: true)
         } catch let second {
             problems.append("the old job could not be registered again: \(second)")
+        }
+        if problems.count > 1 {
+            problems.append(
+                "putting the old app back did not finish: check \(old.path(percentEncoded: false)) "
+                    + "and \(layout.app.path(percentEncoded: false)), then run `coral install` again")
         }
         return problems
     }
