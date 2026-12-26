@@ -58,9 +58,11 @@ public actor JudgeGateway: Judge {
     static let maxConfiguredWait: Duration = .seconds(30)
     /// How long a request may wait in the queue behind `maxUnanswered` sent
     /// requests (and for the gateway to start) before it fails unsent. The
-    /// wait for an answer counts from when the request is sent, so the worst
-    /// total, queue plus wait, stays clearly below the listener watchdog's
-    /// 90 seconds: at most 40 + 30.
+    /// wait for an answer counts from when the request is sent, so one
+    /// attempt, queue plus wait, is at most 40 + 30 seconds, below the
+    /// listener watchdog's 90 seconds. The one resend after a process exit
+    /// gets a fresh queue window and can double that; ticks keep the
+    /// watchdog fed meanwhile.
     static let maxQueueWait: Duration = .seconds(40)
     static let idleExit: Duration = .seconds(600)
     static let cleanPath = "/opt/homebrew/bin:/usr/bin:/bin"
