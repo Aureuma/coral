@@ -350,6 +350,12 @@ public enum CoralDoctor {
                     name: "background job",
                     message: "background job \(layout.serviceLabel) is not registered",
                     fix: "run coral install"))
+        case .unknown:
+            checks.append(
+                DoctorCheck(
+                    name: "background job",
+                    message: "background job \(layout.serviceLabel) status is unknown",
+                    fix: "run coral doctor again"))
         }
 
         checks.append(signatureCheck(layout: layout, signing: sources.signing))

@@ -27,7 +27,7 @@ public struct ListenOnSources: Sendable {
     /// program by doctor's search.
     public static func live(layout: InstallLayout) -> ListenOnSources {
         ListenOnSources(
-            jobStatus: { ListenerService(layout: layout).status },
+            jobStatus: { ListenerService(layout: layout).status(timeout: 2) },
             passiveMode: { SystemLuLuChecker.passiveMode(in: SystemLuLuChecker.folder) },
             judgePath: {
                 CoralDoctor.resolveProgram(
@@ -188,6 +188,8 @@ public enum ListenCommand {
             lines.append("background job: not registered - run coral install")
         case .notFound:
             lines.append("background job: not found (not registered) - run coral install")
+        case .unknown:
+            lines.append("background job: status unknown")
         }
         let ompName = reading.policy?.judge.omp ?? "omp"
         if sources.judgePath(ompName) == nil {

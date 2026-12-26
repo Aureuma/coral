@@ -324,6 +324,16 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
         #expect(try scratch.open().isOn())
     }
 
+    @Test("listen on names an unknown background job status alone and still switches on")
+    func listenOnJobUnknownAlone() throws {
+        let scratch = try Scratch()
+        try ready(scratch)
+        let output = try turnOn(scratch, goodSources(job: .unknown))
+        #expect(output.lines.count == 4)
+        #expect(output.lines[2] == "background job: status unknown")
+        #expect(try scratch.open().isOn())
+    }
+
     @Test("listen on names a judge program not found at its configured place and still switches on")
     func listenOnJudgeMissingAlone() throws {
         let scratch = try Scratch()

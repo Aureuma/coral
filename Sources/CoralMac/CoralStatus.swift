@@ -436,6 +436,7 @@ public enum CoralStatus {
         case .requiresApproval: "waiting for approval"
         case .notRegistered: "not registered"
         case .notFound: "not found (not registered)"
+        case .unknown: "unknown"
         }
     }
 

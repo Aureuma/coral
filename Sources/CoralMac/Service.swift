@@ -21,6 +21,7 @@ public enum ListenerServicePlist {
 }
 
 public enum ListenerServiceStatus: Equatable, Sendable {
+    case unknown
     case notRegistered, enabled, requiresApproval, notFound
 
     public var requiresApproval: Bool { self == .requiresApproval }
@@ -28,6 +29,7 @@ public enum ListenerServiceStatus: Equatable, Sendable {
     private static let words: [(String, ListenerServiceStatus)] = [
         ("not_registered", .notRegistered), ("enabled", .enabled),
         ("requires_approval", .requiresApproval), ("not_found", .notFound),
+        ("unknown", .unknown),
     ]
 
     var word: String { Self.words.first { $0.1 == self }?.0 ?? "not_found" }
@@ -67,9 +69,14 @@ protocol ListenerServiceDriving: Sendable {
     func register() throws
     func unregister() throws
     func status() throws -> ListenerServiceStatus
+    func status(timeout: TimeInterval) throws -> ListenerServiceStatus
     /// Stops the loaded job without the program's help. Throws while it is still loaded.
     func stopJob() throws
     func openSystemSettingsLoginItems()
+}
+
+extension ListenerServiceDriving {
+    func status(timeout: TimeInterval) throws -> ListenerServiceStatus { try status() }
 }
 
 /// What the hidden `service` subcommand of the installed program prints.
@@ -93,6 +100,12 @@ struct BinaryListenerServiceDriver: ListenerServiceDriving {
             throw ServiceBinaryUnusable("the installed program gave no job status")
         }
         return status
+    }
+
+    func status(timeout: TimeInterval) throws -> ListenerServiceStatus {
+        var copy = self
+        copy.timeout = timeout
+        return try copy.status()
     }
 
     private func ask(_ verb: ServiceCommand.Verb) throws -> ServiceAnswer {
@@ -218,6 +231,12 @@ public struct ListenerService: Sendable {
 
     /// `notFound` also when the installed program cannot be asked.
     public var status: ListenerServiceStatus { (try? driver.status()) ?? .notFound }
+
+    /// The status within a short wait, for `listen on`: `unknown` when the
+    /// installed program gives no answer in time, never a guessed `notFound`.
+    public func status(timeout: TimeInterval) -> ListenerServiceStatus {
+        (try? driver.status(timeout: timeout)) ?? .unknown
+    }
 
     public var requiresApproval: Bool { status.requiresApproval }
 

@@ -470,6 +470,8 @@ public struct CoralInstaller: Sendable {
                 + "enable Coral in System Settings > General > Login Items"
         case .notRegistered, .notFound:
             return "background job \(layout.serviceLabel) is not registered"
+        case .unknown:
+            return "background job \(layout.serviceLabel) status unknown"
         }
     }
 

@@ -756,6 +756,34 @@ private struct Driver {
         #expect(d.book.judgeError == "gateway down")
     }
 
+    @Test func f16c_judgeOutageNotNotifiedWhileSwitchOff() {
+        var d = Driver()
+        d.wantJudge = true
+        d.judgeAnswers = [.failed("gateway down")]
+        d.decideHook = { input in
+            if let judged = input.judged,
+                judged.contains(where: { if case .failed = $0 { true } else { false } })
+            {
+                return .decided(
+                    Decision(
+                        verdict: .allow, source: .fallback,
+                        reason: "the judge failed: gateway down; on_undecided presses Allow for 1 hour",
+                        duration: .hours(1)))
+            }
+            return nil
+        }
+        d.start(switchOn: false)
+        for index in 1...40 {
+            let w = token(UInt64(index))
+            d.addWindow(
+                w, snapshot: makeSnapshot(w, stamp: "10:00:\(String(format: "%02d", index % 60))"))
+            d.tick(seconds: index == 1 ? 0 : 30)
+        }
+        let outages = d.allEffects.filter { if case .notify(.judgeUnreachable) = $0 { true } else { false } }
+        #expect(outages.isEmpty)
+        #expect(d.book.judgeDownSince != nil)
+    }
+
     @Test func f17_leftByJudgeThenProgramEndsClosed() {
         var d = Driver()
         d.wantJudge = true

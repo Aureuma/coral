@@ -228,7 +228,9 @@ public struct AlertBook: Sendable {
         askForList()
         checkProcesses()
         checkWatches(now: now)
-        if let since = judgeDownSince, !judgeOutageReported, since.duration(to: now) >= Timing.judgeOutage {
+        if switchOn, let since = judgeDownSince, !judgeOutageReported,
+            since.duration(to: now) >= Timing.judgeOutage
+        {
             judgeOutageReported = true
             effects.append(.notify(.judgeUnreachable(judgeError ?? "")))
         }
