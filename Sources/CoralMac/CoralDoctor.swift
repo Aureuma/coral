@@ -313,7 +313,15 @@ public enum CoralDoctor {
                             + policy.oldKeys.joined(separator: ", "),
                         hint: true))
             }
-            warnings.append(contentsOf: policy.entryWarnings)
+            var entryWarnings = policy.entryWarnings
+            let unsigned = policy.unsignedPathAllowReasons
+            if !unsigned.isEmpty {
+                entryWarnings.removeAll { $0.contains("names a program by path without a signer") }
+                warnings.append(
+                    "\(unsigned.count) allow entries name a program by path without a signer "
+                        + "(\(unsigned.joined(separator: ", "))): details with coral policy check")
+            }
+            warnings.append(contentsOf: entryWarnings)
         } else {
             let message =
                 reading.problem.map { "the policy does not load: \(DisplayText.clean($0))" }

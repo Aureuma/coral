@@ -32,6 +32,14 @@ extension Policy {
         return lines + entryWarnings.map { "warning: \($0)" }
     }
 
+    /// Reasons of allow entries that name a program by path without a signer, the entries
+    /// `entryWarnings` warns about one by one. For one counted line instead of many.
+    public var unsignedPathAllowReasons: [String] {
+        allow
+            .filter { !$0.programs.isEmpty && $0.signer == nil }
+            .map { DisplayText.quotable($0.reason) }
+    }
+
     /// What loads and is probably not what the owner meant, or is worth knowing.
     public var entryWarnings: [String] {
         var warnings: [String] = []

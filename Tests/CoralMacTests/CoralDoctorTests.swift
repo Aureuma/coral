@@ -288,6 +288,27 @@ import Testing
         #expect(CoralDoctor.text(result).contains("hint: the policy loads, but old keys") == true)
     }
 
+    @Test("unsigned-path allow warnings are one counted line in doctor")
+    func unsignedPathWarningsCollapsed() async throws {
+        let (scratch, judge) = try await allOkScratch()
+        try scratch.writePolicy(
+            "statement = \"x\"\n"
+                + "on_undecided = \"leave\"\n"
+                + "[[allow]]\nreason = \"one tool\"\nprograms = [\"/opt/invented/one\"]\n"
+                + "hosts = [\"one.example\"]\n"
+                + "[[allow]]\nreason = \"two tool\"\nprograms = [\"/opt/invented/two\"]\n"
+                + "hosts = [\"two.example\"]\n")
+        let result = await run(
+            scratch: scratch, sources: sources(scratch: scratch, judge: judge, ompName: "omp"))
+        let signerWarnings = result.warnings.filter { $0.contains("without a signer") }
+        #expect(signerWarnings.count == 1)
+        #expect(signerWarnings.first?.contains("2 allow entries") == true)
+        #expect(signerWarnings.first?.contains("one tool") == true)
+        #expect(signerWarnings.first?.contains("two tool") == true)
+        #expect(signerWarnings.first?.contains("coral policy check") == true)
+        #expect(result.problemCount == 0)
+    }
+
     @Test("the background job must be registered and approved")
     func jobProblems() async throws {
         let (scratch, judge) = try await allOkScratch()

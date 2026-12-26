@@ -308,7 +308,7 @@ import Testing
         #expect(text.contains("pRED"))
     }
 
-    @Test("allow_all gets the status words and a warning")
+    @Test("allow_all is stated once, with what it does")
     func allowAllWarns() async throws {
         let scratch = try Scratch()
         try scratch.writePolicy("on_undecided = \"allow_all\"\n")
@@ -316,9 +316,20 @@ import Testing
         #expect(report.onUndecided == .allowAll)
         let text = text(report)
         #expect(text.contains("allow for 23 hours, even when unsure"))
-        #expect(text.contains("warning: on_undecided = allow_all"))
+        #expect(text.components(separatedBy: "allow_all").count - 1 == 1)
+        #expect(!text.contains("warning: on_undecided"))
         #expect(try json(report)["policy"] as? [String: Any] != nil)
         #expect(((try json(report)["policy"] as? [String: Any])?["on_undecided"] as? String) == "allow_all")
+    }
+
+    @Test("judge not needed yet and watchdog never ended are said plainly")
+    func judgeAndWatchdogQuiet() async throws {
+        let scratch = try Scratch()
+        try scratch.writePolicy("")
+        let report = await gather(scratch: scratch, sources: sources(scratch: scratch))
+        let text = text(report)
+        #expect(text.contains("judge: not needed yet"))
+        #expect(text.contains("watchdog: never ended a run"))
     }
 
     @Test("C14.22 and C14.6: no policy file still gives valid JSON naming coral install")

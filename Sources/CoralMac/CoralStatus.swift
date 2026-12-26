@@ -339,6 +339,8 @@ public enum CoralStatus {
             lines.append("watchdog: last ended \(timeText(at)): \(reason)")
         } else if let reason = report.watchdogLastReason {
             lines.append("watchdog: last ended with reason: \(reason)")
+        } else {
+            lines.append("watchdog: never ended a run")
         }
         lines.append("background job: \(jobWord(report.jobStatus))")
         if report.luluPassive == .on {
@@ -358,11 +360,6 @@ public enum CoralStatus {
             lines.append("policy: does not load: \(DisplayText.clean(problem))")
         } else if let undecided = report.onUndecided {
             lines.append("on_undecided: \(undecidedWords(undecided))")
-            if undecided == .allowAll {
-                lines.append(
-                    "warning: on_undecided = allow_all presses Allow for 23 hours when unsure "
-                        + "(unknown and unsigned programs get through)")
-            }
         }
         if let problem = report.rulesProblem {
             lines.append("rules: unreadable: \(problem)")
@@ -427,6 +424,8 @@ public enum CoralStatus {
                 line += ", slowest \(slowest) ms"
             }
             lines.append(line + ")")
+        } else {
+            lines.append("judge: not needed yet")
         }
         return lines
     }
