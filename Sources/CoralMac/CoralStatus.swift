@@ -407,7 +407,7 @@ public enum CoralStatus {
             if let since = report.permissionLostSince {
                 return "permission: missing since \(timeText(since))"
             }
-            return "permission: missing"
+            return "permission: not granted yet"
         case .unknown:
             return "permission: unknown"
         case nil:

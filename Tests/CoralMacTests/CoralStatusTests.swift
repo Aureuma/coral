@@ -232,6 +232,19 @@ import Testing
             (object["watchdog_last"] as? [String: Any])?["reason"] as? String == "no progress for 90 seconds")
     }
 
+    @Test("permission missing without a recorded loss says not granted yet")
+    func permissionNotGrantedYet() async throws {
+        let scratch = try Scratch()
+        try scratch.writePolicy("")
+        let status = ListenStatus(
+            pid: 4242, ts: Int(Self.now.timeIntervalSince1970) - 5, permission: .missing)
+        try status.save(to: scratch.paths.status)
+        let report = await gather(scratch: scratch, sources: sources(scratch: scratch))
+        #expect(text(report).contains("permission: not granted yet"))
+        let object = try json(report)
+        #expect((object["permission_lost_since"] as? String) == nil)
+    }
+
     @Test("open alerts are listed with reason and age; unclear twins are held for the owner")
     func openAlerts() async throws {
         let scratch = try Scratch()

@@ -139,6 +139,11 @@ public struct AlertBook: Sendable {
     var policy = PolicyStatus(fingerprint: "")
     var ownerRevision: Int64?
     var permitted = false
+    /// A list succeeded at some point in this run (or a loss was restored over a restart):
+    /// only then is a later failure a loss, with a time.
+    var everPermitted = false
+    /// The last list failed for lack of permission, whether or not it was ever granted.
+    public internal(set) var permissionMissing = false
     var lulu: ProcessIdentity?
     var listing = false
     var lastListComplete = false

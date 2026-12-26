@@ -336,6 +336,13 @@ public actor Listener {
 
     private func start() async {
         watcher?.start()
+        // A permission loss the previous run recorded keeps its time over this restart.
+        if let previous = try? ListenStatus.load(from: statusURL),
+            previous.permission == .missing, let lost = previous.permissionLostSince
+        {
+            let elapsed = max(0, Int(wall.now.timeIntervalSince1970) - lost)
+            book.restorePermissionLoss(at: clock.now.advanced(by: .seconds(-elapsed)))
+        }
         let recovery = press.recover()
         if !recovery.completed.isEmpty { logRecovered(recovery.completed) }
         if let damaged = recovery.damaged {
@@ -870,7 +877,7 @@ public actor Listener {
     private func refreshStatus() {
         statusState.ts = Int(wall.now.timeIntervalSince1970)
         statusState.permission =
-            book.permissionLostSince != nil ? .missing : everListed ? .granted : .unknown
+            book.permissionMissing ? .missing : everListed ? .granted : .unknown
         statusState.permissionLostSince = book.permissionLostSince.map(wallSeconds(since:))
         statusState.screenLockedSince =
             lockedSinceWall.map { Int($0.timeIntervalSince1970) }

@@ -442,9 +442,12 @@ public enum CoralDoctor {
         case .granted:
             return DoctorCheck(name: name, message: "permission for LuLu only is granted")
         case .missing:
-            let since = status.permissionLostSince.map { " since \(DisplayText.time(unixDate($0)))" } ?? ""
+            let message =
+                status.permissionLostSince.map {
+                    "permission for LuLu is missing since \(DisplayText.time(unixDate($0)))"
+                } ?? "permission for LuLu is not granted yet"
             return DoctorCheck(
-                name: name, message: "permission for LuLu is missing\(since)",
+                name: name, message: message,
                 fix: "run coral permission and allow Coral for LuLu only")
         case .unknown:
             return DoctorCheck(

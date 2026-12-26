@@ -15,10 +15,19 @@ extension AlertBook {
         }
     }
 
+    /// Over a listener restart: a loss the previous run already recorded keeps its time.
+    public mutating func restorePermissionLoss(at lost: Instant) {
+        everPermitted = true
+        permissionMissing = true
+        permissionLostSince = lost
+    }
     private mutating func listFailed(_ failure: WindowsUnavailable, now: Instant) {
         if failure == .noPermission {
             permitted = false
-            if permissionLostSince == nil {
+            permissionMissing = true
+            // A loss gets a time and a notification only after access was actually
+            // granted once; never-granted is missing without a loss to time.
+            if everPermitted, permissionLostSince == nil {
                 permissionLostSince = now
                 effects.append(.notify(.permissionLost))
             }
@@ -29,6 +38,8 @@ extension AlertBook {
 
     private mutating func listSucceeded(_ list: WindowList, now: Instant) {
         permitted = true
+        everPermitted = true
+        permissionMissing = false
         permissionLostSince = nil
         if list.lulu != lulu { luluChanged(to: list.lulu) }
         listedAt = list.listedAt

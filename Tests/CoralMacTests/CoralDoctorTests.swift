@@ -335,6 +335,8 @@ import Testing
 
         try scratch.writeReport(permission: .missing)
         result = await run(scratch: scratch, sources: sources(scratch: scratch, judge: judge, ompName: "omp"))
+        #expect(
+            problems(result, named: "permission").first?.message.contains("not granted yet") == true)
         #expect(problems(result, named: "permission").first?.fix?.contains("coral permission") == true)
 
         let bare = try Scratch()

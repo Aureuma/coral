@@ -1517,6 +1517,35 @@ private struct Driver {
         #expect(d.records(for: w).map(\.outcome) == [.pressed(.allow)])
     }
 
+    @Test func permissionNeverGrantedIsMissingWithoutLossTime() {
+        var d = Driver()
+        d.listOverride = .failure(.noPermission)
+        d.start()
+        #expect(d.book.permissionLostSince == nil)
+        #expect(d.book.permissionMissing)
+        #expect(d.allEffects.filter { $0 == .notify(.permissionLost) }.isEmpty)
+        d.tick(seconds: 1)
+        #expect(d.book.permissionLostSince == nil)
+        d.listOverride = .success(d.currentList())
+        d.tick(seconds: 1)
+        #expect(!d.book.permissionMissing)
+        d.listOverride = .failure(.noPermission)
+        d.tick(seconds: 1)
+        #expect(d.book.permissionLostSince == d.now)
+        #expect(d.allEffects.filter { $0 == .notify(.permissionLost) }.count == 1)
+    }
+
+    @Test func restoredPermissionLossKeepsItsTime() {
+        var d = Driver()
+        d.moveClock(seconds: 42)
+        let lost = d.now
+        d.book.restorePermissionLoss(at: lost)
+        d.start()
+        d.send(.windowsListed(.failure(.noPermission)))
+        #expect(d.book.permissionLostSince == lost)
+        #expect(d.book.permissionMissing)
+    }
+
     @Test func pressHeldKeepsDecisionChangedDecidesAgain() {
         var d = Driver()
         d.start()

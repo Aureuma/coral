@@ -114,16 +114,23 @@ public enum ListenCommand {
                 }
             case .missing:
                 if stale {
-                    lines.append(
-                        "permission: missing at last report \(reportTime ?? "unknown") "
-                            + "- run coral permission")
+                    if let lost = report.permissionLostSince {
+                        lines.append(
+                            "permission: missing since "
+                                + "\(DisplayText.time(Date(timeIntervalSince1970: TimeInterval(lost)))) "
+                                + "(last report \(reportTime ?? "unknown")) - run coral permission")
+                    } else {
+                        lines.append(
+                            "permission: not granted yet at last report "
+                                + "\(reportTime ?? "unknown") - run coral permission")
+                    }
                 } else if let lost = report.permissionLostSince {
                     lines.append(
                         "permission: missing since "
                             + "\(DisplayText.time(Date(timeIntervalSince1970: TimeInterval(lost)))) "
                             + "- run coral permission")
                 } else {
-                    lines.append("permission: missing - run coral permission")
+                    lines.append("permission: not granted yet - run coral permission")
                 }
             case .unknown:
                 lines.append(

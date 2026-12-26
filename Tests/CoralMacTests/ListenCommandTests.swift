@@ -258,6 +258,17 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
         #expect(try scratch.open().isOn())
     }
 
+    @Test("listen on says not granted yet when access was never granted, no loss time")
+    func listenOnPermissionNotGrantedYet() throws {
+        let scratch = try Scratch()
+        try writePolicy(scratch)
+        try writeReport(scratch, permission: .missing, ts: 1_800_000_000)
+        let output = try turnOn(scratch, goodSources())
+        #expect(output.lines.count == 4)
+        #expect(output.lines[2] == "permission: not granted yet - run coral permission")
+        #expect(try scratch.open().isOn())
+    }
+
     @Test("listen on names LuLu passive mode alone and still switches on")
     func listenOnPassiveAlone() throws {
         let scratch = try Scratch()
