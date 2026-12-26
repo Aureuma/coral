@@ -99,22 +99,26 @@ public struct SystemLuLuChecker: LuLuChecking {
     }
 }
 
-/// One `doctor` check: `ok:` with what was found, or `problem:` with a fix.
+/// One `doctor` check: `ok:` with what was found, `problem:` with a fix, or `hint:` for
+/// something worth knowing that is neither fine as-is nor a problem (exit code unchanged).
 public struct DoctorCheck: Equatable, Sendable {
     public var name: String
     public var message: String
     /// The fix, when `problem` is set.
     public var fix: String?
+    public var hint: Bool
     public var problem: Bool { fix != nil }
 
-    public init(name: String, message: String, fix: String? = nil) {
+    public init(name: String, message: String, fix: String? = nil, hint: Bool = false) {
         self.name = name
         self.message = message
         self.fix = fix
+        self.hint = hint
     }
 
     public var line: String {
         if let fix { return "problem: \(message) - fix: \(fix)" }
+        if hint { return "hint: \(message)" }
         return "ok: \(message)"
     }
 }
@@ -297,10 +301,17 @@ public enum CoralDoctor {
         let reading = loadPolicy(paths: paths, home: home)
         let policy = reading.policy
         if let policy {
-            checks.append(DoctorCheck(name: "policy", message: "the policy loads"))
-            if !policy.oldKeys.isEmpty {
-                warnings.append(
-                    "old policy keys are ignored: \(policy.oldKeys.joined(separator: ", "))")
+            if policy.oldKeys.isEmpty {
+                checks.append(DoctorCheck(name: "policy", message: "the policy loads"))
+            } else {
+                // Not an unqualified ok: the file loads, but part of it does nothing.
+                checks.append(
+                    DoctorCheck(
+                        name: "policy",
+                        message:
+                            "the policy loads, but old keys are ignored: "
+                            + policy.oldKeys.joined(separator: ", "),
+                        hint: true))
             }
             warnings.append(contentsOf: policy.entryWarnings)
         } else {

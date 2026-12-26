@@ -272,14 +272,20 @@ import Testing
         _ = judge
     }
 
-    @Test("old policy keys are mentioned, not problems")
+    @Test("old policy keys are a hint on the policy line, not an ok and not a problem")
     func oldKeysMentioned() async throws {
         let (scratch, judge) = try await allOkScratch()
         try scratch.writePolicy("mode = \"auto\"\nlisten_act = true\n")
         let result = await run(
             scratch: scratch, sources: sources(scratch: scratch, judge: judge, ompName: "omp"))
         #expect(result.problemCount == 0)
-        #expect(result.warnings.contains { $0.contains("mode") && $0.contains("listen_act") })
+        let policyChecks = result.checks.filter { $0.name == "policy" }
+        #expect(policyChecks.count == 1)
+        #expect(policyChecks.first?.line.hasPrefix("hint:") == true)
+        #expect(policyChecks.first?.message.contains("mode") == true)
+        #expect(policyChecks.first?.message.contains("listen_act") == true)
+        #expect(!result.warnings.contains { $0.contains("old policy keys") })
+        #expect(CoralDoctor.text(result).contains("hint: the policy loads, but old keys") == true)
     }
 
     @Test("the background job must be registered and approved")
