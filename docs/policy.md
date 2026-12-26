@@ -29,7 +29,10 @@ is left to you. Then the first of these that applies decides:
 6. An Allow you recorded for exactly this connection.
 7. A Block you recorded for the same program and a related host.
 8. The judge's scores for this connection from the last 23 hours, if nothing they rest on changed.
-9. The judge. It is asked only about ports 53, 80 and 443, and never about its own program.
+9. The judge. It is asked about ports 53, 80 and 443, and never about its own program.
+   Under `allow_all` it is also asked about a named host, or names recovered for a bare
+   address, on any other port. A bare address on another port is allowed for 23 hours
+   without the judge under `allow_all`, and left open under `leave`.
 10. `on_undecided`.
 
 Within one step, the first matching entry in the file wins. The judge also never allows a

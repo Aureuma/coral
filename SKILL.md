@@ -43,7 +43,7 @@ coral status --json
 coral log --left --limit 10          # alerts Coral left for the owner
 coral log 41                         # one entry and its history
 coral policy path
-coral policy check                   # or: policy check FILE
+coral policy check                   # or coral policy check FILE
 coral rules list example.com --json  # LuLu's saved rules; keep the filter narrow
 ```
 

@@ -24,7 +24,7 @@ Program names, paths, hosts, arguments and signer strings come from the programs
 being judged. Coral treats all of it as untrusted:
 
 - It is never used as a command or as an instruction, and it is cleaned before
-  display — control and format characters are removed or replaced, whitespace is
+  display. Control and format characters are removed or replaced, whitespace is
   collapsed, and line lengths are cut.
 - A name alone never proves who a program is. Coral verifies the running program:
   start time and path, the file behind it, its signature, that the file has not
@@ -55,7 +55,7 @@ Within that limit, Coral still narrows what such a program can get:
   grant on macOS 27.3, Coral does not press.
 - A replaced program file is noticed: the file must be unchanged since the
   process started, and the running code must match the file. A valid signature
-  proves which file is running, not that its network use is welcome — your
+  proves which file is running, not that its network use is welcome. Your
   policy, your recorded decisions, or the judge decide that, and an unverified
   program is never pressed for.
 - Coral's own files are private to your account (folder mode 0700, files 0600).
@@ -79,7 +79,7 @@ These rules hold throughout. Something unreadable counts as "no".
 - A ledger that cannot be read or written never leads to a press.
 - An empty or unreadable window list, a lock, a failed check, a judge error, or
   a timeout never finishes an alert. An alert is answered, or left with a stated
-  reason — it is not forgotten.
+  reason. It is not forgotten.
 - One press at a time, and a press is never repeated on the same alert, even
   after a restart. An Allow or Block that LuLu's rules do not confirm within
   10 seconds, or that produces a different or wider rule, stops Coral until you

@@ -67,8 +67,10 @@ The parent process is not sent, and no address is sent beside a name. This also 
 Coral is switched off, because it still works out what it would do.
 
 Nothing is sent for a connection your policy or your own decision settles, for the judge's own
-program, for ports the judge is not asked about (it sees only 53, 80 and 443), or for unsafe
-input. The judge's questions are fixed; they never contain text from the alert.
+program, or for unsafe input. The judge sees ports 53, 80 and 443. Under `allow_all` it also
+sees a named host, or names recovered for a bare address, on any other port. A bare address
+on another port is allowed for 23 hours without the judge under `allow_all`, and left open
+under `leave`. The judge's questions are fixed; they never contain text from the alert.
 
 These never leave the Mac as judge input: program arguments, process ids, your block and allow
 lists, LuLu's rules, your history and past choices, and the environment. The judge process runs

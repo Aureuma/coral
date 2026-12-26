@@ -120,9 +120,10 @@ coral doctor
 ```
 
 `doctor` checks LuLu (including that passive mode is off, because LuLu shows no alerts in it), the
-policy, the background job, the app signature, the permission, notifications, and one live judge
-call, which sends a test question to your model provider. It also reports an installed app whose
-version differs from the command's. Fix every `problem:` line, then:
+policy, the background job, the app signature, the permission, notifications, whether the judge
+program is found and no LuLu rule blocks it, and one live judge call, which sends a test question
+to your model provider. It also reports an installed app whose version differs from the command's.
+Fix every `problem:` line, then:
 
 ```sh
 coral listen on
@@ -261,21 +262,21 @@ records and log, not the policy: every installation reads the same one.
 
 ## Problems
 
-- **Install lists several certificates.** You have certificates of more than one team. Choose one
+- Install lists several certificates. You have certificates of more than one team. Choose one
   by its 40-character fingerprint: `coral install --signing-identity <fingerprint>`. Later
   installs keep the team of the installed app.
-- **Install says this `coral` is the installed app.** The app cannot update itself. Run the
+- Install says this `coral` is the installed app. The app cannot update itself. Run the
   command it names, the Homebrew `coral install`.
-- **Install warns that it signed the app ad hoc.** Stop the setup: such a build never presses
+- Install warns that it signed the app ad hoc. Stop the setup: such a build never presses
   anything. Fix the certificate and install again.
-- **The certificate expired.** Create a new one in the same team and install again.
-- **Install refuses to replace the app.** It will not replace a signed app with one of another
+- The certificate expired. Create a new one in the same team and install again.
+- Install refuses to replace the app. It will not replace a signed app with one of another
   team or with an ad hoc one, and leaves the old app and its background job in place. To replace
   it anyway, back it up, run `coral uninstall`, move the app away and install again.
-- **The permission still shows as missing or unknown.** Restart the listener, wait a few seconds
+- The permission still shows as missing or unknown. Restart the listener, wait a few seconds
   and check again:
   `launchctl kickstart -k gui/$(id -u)/com.shi-on.coral.listener`
-- **Coral stopped itself or left alerts open.** `coral status` shows notable open alerts and
+- Coral stopped itself or left alerts open. `coral status` shows notable open alerts and
   reasons, and `coral log` the recorded decisions. Look at the alert and LuLu's rules before you
   run `coral listen on`.
-- **A security problem.** Report it privately, as [SECURITY.md](../SECURITY.md) says.
+- A security problem. Report it privately, as [SECURITY.md](../SECURITY.md) says.
