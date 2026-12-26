@@ -122,6 +122,32 @@ public struct CoralInstaller: Sendable {
 
     private var link: URL { home.appending(path: ".local/bin/coral") }
 
+    /// Holds an flock on `install.lock` in the data folder until the install ends, so a second
+    /// install at the same time is refused instead of colliding on the staging and backup
+    /// bundles. The lock is the open file itself: closing it at the end is all the release
+    /// there is, so a run that dies takes nothing stale with it.
+    private func acquireInstallLock() throws -> Int32 {
+        let data = paths.data.path(percentEncoded: false)
+        do {
+            try FileManager.default.createDirectory(at: paths.data, withIntermediateDirectories: true)
+        } catch {
+            throw InstallError("creating \(data) failed: \(error.localizedDescription)")
+        }
+        let lock = paths.data.appending(path: "install.lock")
+        let path = lock.path(percentEncoded: false)
+        let fd = open(path, O_CREAT | O_RDWR, 0o644)
+        guard fd >= 0 else {
+            throw InstallError("the install lock at \(path) could not be opened")
+        }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            close(fd)
+            throw InstallError(
+                "another coral install is already running (lock at \(path)); "
+                    + "wait for it to finish, then run `coral install` again")
+        }
+        return fd
+    }
+
     /// Installing from the installed app copies the version that is already there. With a
     /// Homebrew copy on this Mac that is refused and points there; without one it is said.
     public static func checkSource(
@@ -145,6 +171,8 @@ public struct CoralInstaller: Sendable {
     /// Installs or updates this layout. Returns one line per fact, for the
     /// command to print, and then the next steps.
     public func install() throws -> [String] {
+        let lock = try acquireInstallLock()
+        defer { close(lock) }
         try AppBundleInstaller.checkNotDanglingSymlink(at: layout.app)
         try checkDestination()
         var lines = try finishInterruptedSwap()

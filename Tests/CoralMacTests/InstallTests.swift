@@ -1,5 +1,6 @@
 import CoralCore
 import CoralTestSupport
+import Darwin
 import Foundation
 import Testing
 
@@ -490,7 +491,8 @@ private struct Crash: Error {}
         let error = #expect(throws: (any Error).self) {
             _ = try makeInstaller(
                 home: home, layout: layout, driver: driver,
-                source: try source(in: folder, content: "v2")).install()
+                source: try source(in: folder, content: "v2")
+            ).install()
         }
 
         let text = String(describing: try #require(error))
@@ -507,11 +509,45 @@ private struct Crash: Error {}
         try FileManager.default.removeItem(at: layout.app)
         _ = try makeInstaller(
             home: home, layout: layout, driver: driver,
-            source: try source(in: folder, content: "v2")).install()
+            source: try source(in: folder, content: "v2")
+        ).install()
 
         #expect(try binaryText(at: layout) == "v2")
         #expect(!FileManager.default.fileExists(atPath: layout.stagingApp.path()))
         #expect(driver.state.value.status == .enabled)
+    }
+
+    @Test("A second install at the same time is refused while the first holds the lock")
+    func concurrentInstallRefused() throws {
+        let folder = try TemporaryFolder()
+        let home = folder.url
+        let layout = InstallLayout.former(home: home)
+        _ = try makeInstaller(
+            home: home, layout: layout, driver: FakeServiceDriver(),
+            source: try source(in: folder, content: "v1")
+        ).install()
+        let lock = CoralPaths(home: home, dataDirectory: layout.dataDirectory).data
+            .appending(path: "install.lock")
+        try FileManager.default.createDirectory(
+            at: lock.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let fd = open(lock.path(percentEncoded: false), O_CREAT | O_RDWR, 0o644)
+        #expect(fd >= 0)
+        defer { close(fd) }
+        #expect(flock(fd, LOCK_EX | LOCK_NB) == 0)
+        let driver = FakeServiceDriver()
+        driver.state.update { $0.status = .enabled }
+
+        let error = #expect(throws: InstallError.self) {
+            _ = try makeInstaller(
+                home: home, layout: layout, driver: driver,
+                source: try source(in: folder, content: "v2")
+            ).install()
+        }
+
+        #expect(error?.description.contains("already running") == true)
+        #expect(driver.state.value.unregisterCalls == 0)
+        #expect(driver.state.value.registerCalls == 0)
+        #expect(try binaryText(at: layout) == "v1")
     }
 
     @Test("An app set aside by an interrupted swap still names its data folder")
@@ -702,8 +738,12 @@ private struct Crash: Error {}
         try FileManager.default.createDirectory(at: otherHome, withIntermediateDirectories: true)
         _ = try makeInstaller(
             home: otherHome, layout: move.new, driver: move.newDriver,
-            source: try source(in: move.folder, content: "current")).install()
-        move.newDriver.state.update { $0.failRegister = true; $0.status = .enabled }
+            source: try source(in: move.folder, content: "current")
+        ).install()
+        move.newDriver.state.update {
+            $0.failRegister = true
+            $0.status = .enabled
+        }
 
         let error = #expect(throws: InstallError.self) {
             try mover(move, source: try source(in: move.folder, content: "new")).install()
@@ -713,7 +753,8 @@ private struct Crash: Error {}
         try expectOldStillInUse(move)
     }
 
-    @Test("A move broken off at any step leaves an app, and the next install finishes it",
+    @Test(
+        "A move broken off at any step leaves an app, and the next install finishes it",
         arguments: [SwapStep.stagingReady, .oldMovedAside, .newMovedIn, .installedVerified])
     func moveBrokenOff(step: SwapStep) throws {
         let move = try Move()
@@ -1123,11 +1164,15 @@ private struct Crash: Error {}
         ).install()
         try setSwitch(true, home: home, layout: layout)
         let driver = FakeServiceDriver()
-        driver.state.update { $0.status = .enabled; $0.failRegisterTimes = 1 }
+        driver.state.update {
+            $0.status = .enabled
+            $0.failRegisterTimes = 1
+        }
 
         let lines = try makeInstaller(
             home: home, layout: layout, driver: driver,
-            source: try source(in: folder, content: "v2")).install()
+            source: try source(in: folder, content: "v2")
+        ).install()
 
         #expect(try binaryText(at: layout) == "v2")
         #expect(driver.state.value.status == .enabled)
@@ -1146,12 +1191,16 @@ private struct Crash: Error {}
         ).install()
         try setSwitch(true, home: home, layout: layout)
         let driver = FakeServiceDriver()
-        driver.state.update { $0.status = .enabled; $0.failRegister = true }
+        driver.state.update {
+            $0.status = .enabled
+            $0.failRegister = true
+        }
 
         let error = #expect(throws: (any Error).self) {
             _ = try makeInstaller(
                 home: home, layout: layout, driver: driver,
-                source: try source(in: folder, content: "v2")).install()
+                source: try source(in: folder, content: "v2")
+            ).install()
         }
 
         let text = String(describing: try #require(error))
