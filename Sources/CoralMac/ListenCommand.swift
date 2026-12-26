@@ -1,14 +1,58 @@
 import CoralCore
 import Foundation
 
+/// The fast local seams `listen on` reads after switching on. Everything is read only and
+/// nothing here asks the judge or waits. Faked in tests.
+public struct ListenOnSources: Sendable {
+    public var jobStatus: @Sendable () -> ListenerServiceStatus
+    public var passiveMode: @Sendable () -> LuLuPassiveMode
+    /// Finds a judge program by the configured name or path; nil when not found.
+    public var judgePath: @Sendable (_ name: String) -> String?
+    public var isProcessAlive: @Sendable (Int32) -> Bool
+
+    public init(
+        jobStatus: @escaping @Sendable () -> ListenerServiceStatus,
+        passiveMode: @escaping @Sendable () -> LuLuPassiveMode,
+        judgePath: @escaping @Sendable (_ name: String) -> String?,
+        isProcessAlive: @escaping @Sendable (Int32) -> Bool = CoralStatus.systemProcessAlive
+    ) {
+        self.jobStatus = jobStatus
+        self.passiveMode = passiveMode
+        self.judgePath = judgePath
+        self.isProcessAlive = isProcessAlive
+    }
+
+    /// The real seams for the installation in `layout`: the background job as `status` and
+    /// `doctor` ask it, LuLu's passive mode from its preferences file alone, and the judge
+    /// program by doctor's search.
+    public static func live(layout: InstallLayout) -> ListenOnSources {
+        ListenOnSources(
+            jobStatus: { ListenerService(layout: layout).status },
+            passiveMode: { SystemLuLuChecker.passiveMode(in: SystemLuLuChecker.folder) },
+            judgePath: {
+                CoralDoctor.resolveProgram(
+                    $0, pathEnvironment: ProcessInfo.processInfo.environment["PATH"])
+            })
+    }
+}
+
 /// `coral listen on|off` and `coral listen check` (§8.1 of spec-core, §§11–12 of spec-live).
 public enum ListenCommand {
     /// Sets the one switch in the ledger. `on` also removes the stop file. The journal is never
     /// touched: an open intent is worked off at listener start and can stop Coral again, and a
     /// damaged journal keeps Coral stopped. Both print one warning line in those cases and still
     /// set the switch. Prints the ledger path that was switched.
+    ///
+    /// Switching on always sets the switch. With `sources` it then prints one plain line for
+    /// each thing that keeps Coral from answering right now (the listener's last permission
+    /// report, LuLu's passive mode, the policy, the listener and its background job, and the
+    /// judge program at its configured place), in the wording `status` and `doctor` use, and
+    /// ends with a line pointing to `coral doctor` when anything is missing. The checks are
+    /// fast and local only: nothing asks the judge, and a stale listener report is named as
+    /// last reported, never guessed at. `listen off` ignores `sources` and prints as before.
     public static func setOn(
-        _ on: Bool, paths: CoralPaths, ledger: any LedgerStore, journal: any Journal
+        _ on: Bool, paths: CoralPaths, home: String, ledger: any LedgerStore, journal: any Journal,
+        sources: ListenOnSources? = nil, now: Date = Date()
     ) throws -> CommandOutput {
         let journalPath = DisplayText.clean(paths.journal.path(percentEncoded: false))
         var warning: String?
@@ -31,7 +75,120 @@ public enum ListenCommand {
             "ledger: \(DisplayText.clean(paths.database.path(percentEncoded: false)))",
         ]
         if let warning { lines.append(warning) }
+        if on, let sources {
+            let problems = onProblems(paths: paths, home: home, sources: sources, now: now)
+            lines.append(contentsOf: problems)
+            if !problems.isEmpty {
+                lines.append("run coral doctor for the full check")
+            }
+        }
         return CommandOutput(lines: lines)
+    }
+
+    /// One line per thing that keeps Coral from answering right now, in a fixed order:
+    /// permission as last reported, LuLu's passive mode, the policy, the listener and its
+    /// background job, then the judge program. Empty when nothing is missing.
+    static func onProblems(
+        paths: CoralPaths, home: String, sources: ListenOnSources, now: Date
+    ) -> [String] {
+        var lines: [String] = []
+        let report: ListenStatus?
+        var reportProblem: String?
+        do {
+            report = try ListenStatus.load(from: paths.status)
+        } catch {
+            report = nil
+            reportProblem = DisplayText.clean("\(error)")
+        }
+        let stale = report?.isStale(at: now) ?? false
+        let reportTime = report.map { DisplayText.time(Date(timeIntervalSince1970: TimeInterval($0.ts))) }
+        // Permission, as the listener last reported it. A stale report says what it last
+        // said and that it is stale; nothing here guesses the present state.
+        if let report {
+            switch report.permission {
+            case .granted:
+                if stale {
+                    lines.append(
+                        "permission: granted at last report \(reportTime ?? "unknown") (stale) "
+                            + "- run coral permission")
+                }
+            case .missing:
+                if stale {
+                    lines.append(
+                        "permission: missing at last report \(reportTime ?? "unknown") "
+                            + "- run coral permission")
+                } else if let lost = report.permissionLostSince {
+                    lines.append(
+                        "permission: missing since "
+                            + "\(DisplayText.time(Date(timeIntervalSince1970: TimeInterval(lost)))) "
+                            + "- run coral permission")
+                } else {
+                    lines.append("permission: missing - run coral permission")
+                }
+            case .unknown:
+                lines.append(
+                    stale
+                        ? "permission: unknown at last report \(reportTime ?? "unknown") "
+                            + "- run coral permission"
+                        : "permission: unknown - run coral permission")
+            }
+        } else if reportProblem != nil {
+            lines.append("permission: unknown (listener report is damaged) - run coral permission")
+        } else {
+            lines.append("permission: unknown (no listener report) - run coral permission")
+        }
+        switch sources.passiveMode() {
+        case .off:
+            break
+        case .on:
+            lines.append(
+                "LuLu: passive mode is on (no alerts are shown) - turn passive mode off in "
+                    + "LuLu's Modes settings")
+        case .unknown:
+            lines.append(
+                "LuLu: passive mode could not be read - check passive mode in LuLu's Modes "
+                    + "settings and turn it off")
+        }
+        let reading = loadPolicy(paths: paths, home: home)
+        if let problem = reading.problem {
+            lines.append("policy: does not load: \(DisplayText.clean(problem))")
+        }
+        if let reportProblem {
+            lines.append("listener: report is damaged: \(reportProblem)")
+        } else if let report {
+            if stale {
+                let age = CoralStatus.ageText(
+                    seconds: max(0, Int(now.timeIntervalSince1970) - report.ts))
+                lines.append(
+                    "listener: stale report from pid \(report.pid) at \(reportTime ?? "unknown") "
+                        + "(\(age) ago)")
+            } else if !sources.isProcessAlive(report.pid) {
+                lines.append(
+                    "listener: not running (last report pid \(report.pid) at "
+                        + "\(reportTime ?? "unknown"))")
+            }
+        } else {
+            lines.append("listener: not running")
+        }
+        switch sources.jobStatus() {
+        case .enabled:
+            break
+        case .requiresApproval:
+            lines.append(
+                "background job: waiting for approval - approve Coral under System Settings "
+                    + "> General > Login Items")
+        case .notRegistered:
+            lines.append("background job: not registered - run coral install")
+        case .notFound:
+            lines.append("background job: not found (not registered) - run coral install")
+        }
+        let ompName = reading.policy?.judge.omp ?? "omp"
+        if sources.judgePath(ompName) == nil {
+            lines.append(
+                "judge program \(DisplayText.clean(ompName)) not found - install the judge (omp) "
+                    + "or set [judge] omp in the policy")
+        }
+        return lines
     }
 
     /// Read-only dump of every open LuLu window. Permission is only checked, never asked for, and

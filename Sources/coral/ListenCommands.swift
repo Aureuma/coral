@@ -12,7 +12,8 @@ struct Listen: AsyncParsableCommand {
 }
 
 /// `coral listen on`: set the switch on and remove the stop file. The journal is never touched;
-/// one warning line when it is damaged or holds an unresolved intent.
+/// one warning line when it is damaged or holds an unresolved intent. The switch is always
+/// set; fast local checks then name whatever keeps Coral from answering right now.
 struct ListenOn: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "on", abstract: "Switch Coral on so it presses buttons.")
@@ -21,14 +22,14 @@ struct ListenOn: ParsableCommand {
     var dataDir: String?
 
     func run() throws {
-        let home = try CoralCommandSupport.homeURL()
-        let paths = CommandSupport.paths(home: home, dataDirectory: dataDir)
-        let ledger = try Ledger(paths.database)
+        let context = try CommandContext.build(dataDirectory: dataDir)
+        let ledger = try Ledger(context.paths.database)
         CoralCommandSupport.announceWaits(ledger)
         try CoralCommandSupport.emit(
             CoralMac.ListenCommand.setOn(
-                true, paths: paths, ledger: ledger,
-                journal: JournalFile(paths: paths)))
+                true, paths: context.paths, home: context.home, ledger: ledger,
+                journal: JournalFile(paths: context.paths),
+                sources: ListenOnSources.live(layout: context.layout)))
     }
 }
 
@@ -47,7 +48,7 @@ struct ListenOff: ParsableCommand {
         CoralCommandSupport.announceWaits(ledger)
         try CoralCommandSupport.emit(
             CoralMac.ListenCommand.setOn(
-                false, paths: paths, ledger: ledger,
+                false, paths: paths, home: home.path(percentEncoded: false), ledger: ledger,
                 journal: JournalFile(paths: paths)))
     }
 }

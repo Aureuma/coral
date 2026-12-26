@@ -62,10 +62,12 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
     private struct Scratch {
         let folder: TemporaryFolder
         let paths: CoralPaths
+        let home: String
 
         init() throws {
             folder = try TemporaryFolder()
             paths = CoralPaths(home: folder.url, dataDirectory: folder.url.appending(path: "data"))
+            home = folder.url.path(percentEncoded: false)
         }
 
         func open() throws -> Ledger { try Ledger(paths.database) }
@@ -82,7 +84,7 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
             StopRecord(reason: "conflict", at: Date(timeIntervalSince1970: 1_800_000_000), pid: 7))
 
         let output = try ListenCommand.setOn(
-            true, paths: scratch.paths, ledger: ledger, journal: journal)
+            true, paths: scratch.paths, home: scratch.home, ledger: ledger, journal: journal)
 
         #expect(output.lines.first == "listen acting: on")
         #expect(output.lines.contains { $0.contains(scratch.paths.database.path) })
@@ -101,7 +103,7 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
         try journal.saveStop(stop)
 
         let output = try ListenCommand.setOn(
-            false, paths: scratch.paths, ledger: ledger, journal: journal)
+            false, paths: scratch.paths, home: scratch.home, ledger: ledger, journal: journal)
 
         #expect(output.lines.first == "listen acting: off, log-only")
         #expect(output.lines.contains { $0.contains(scratch.paths.database.path) })
@@ -122,13 +124,13 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
         let bytesBefore = try Data(contentsOf: scratch.paths.journal)
 
         let off = try ListenCommand.setOn(
-            false, paths: scratch.paths, ledger: ledger, journal: journal)
+            false, paths: scratch.paths, home: scratch.home, ledger: ledger, journal: journal)
         #expect(off.lines.first == "listen acting: off, log-only")
         #expect(try !ledger.isOn())
         #expect(try journal.stopRecord() == stop)
 
         let on = try ListenCommand.setOn(
-            true, paths: scratch.paths, ledger: ledger, journal: journal)
+            true, paths: scratch.paths, home: scratch.home, ledger: ledger, journal: journal)
         #expect(on.lines.first == "listen acting: on")
         #expect(try ledger.isOn())
         #expect(try journal.stopRecord() == nil)
@@ -153,12 +155,12 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
         let bytesBefore = try Data(contentsOf: scratch.paths.journal)
 
         let off = try ListenCommand.setOn(
-            false, paths: scratch.paths, ledger: ledger, journal: journal)
+            false, paths: scratch.paths, home: scratch.home, ledger: ledger, journal: journal)
         #expect(try !ledger.isOn())
         #expect(try JournalFile(paths: scratch.paths).load().intent != nil)
 
         let on = try ListenCommand.setOn(
-            true, paths: scratch.paths, ledger: ledger, journal: journal)
+            true, paths: scratch.paths, home: scratch.home, ledger: ledger, journal: journal)
         #expect(try ledger.isOn())
 
         for output in [off, on] {
@@ -186,11 +188,187 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
                 pressed: [PressedMark(lulu: lulu, fingerprint: "0123456789abcdef")]))
 
         let output = try ListenCommand.setOn(
-            true, paths: scratch.paths, ledger: ledger, journal: journal)
+            true, paths: scratch.paths, home: scratch.home, ledger: ledger, journal: journal)
 
         #expect(output.lines.first == "listen acting: on")
         #expect(output.lines.allSatisfy { !$0.hasPrefix("warning:") })
         #expect(try ledger.isOn())
+    }
+
+    private static let switchOnNow = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func goodSources(
+        passive: LuLuPassiveMode = .off, job: ListenerServiceStatus = .enabled,
+        judgeFound: Bool = true, alive: Bool = true
+    ) -> ListenOnSources {
+        ListenOnSources(
+            jobStatus: { job }, passiveMode: { passive },
+            judgePath: { _ in judgeFound ? "/opt/invented/omp" : nil },
+            isProcessAlive: { _ in alive })
+    }
+
+    private func writePolicy(
+        _ scratch: Scratch, _ text: String = "on_undecided = \"leave\"\n"
+    ) throws {
+        try PrivateFile.write(Data(text.utf8), to: scratch.paths.policy)
+    }
+
+    private func writeReport(
+        _ scratch: Scratch, permission: ListenStatus.Permission, ts: Int, lostSince: Int? = nil
+    ) throws {
+        var report = ListenStatus(pid: 4242, ts: ts, permission: permission)
+        report.permissionLostSince = lostSince
+        try report.save(to: scratch.paths.status)
+    }
+
+    /// A scratch folder where nothing is missing: a loading policy and a fresh granted report.
+    private func ready(_ scratch: Scratch) throws {
+        try writePolicy(scratch)
+        try writeReport(scratch, permission: .granted, ts: 1_800_000_000)
+    }
+
+    private func turnOn(_ scratch: Scratch, _ sources: ListenOnSources) throws -> CommandOutput {
+        try ListenCommand.setOn(
+            true, paths: scratch.paths, home: scratch.home, ledger: try scratch.open(),
+            journal: JournalFile(paths: scratch.paths), sources: sources,
+            now: Self.switchOnNow)
+    }
+
+    @Test("listen on with nothing missing prints only the lines from before")
+    func listenOnNothingMissing() throws {
+        let scratch = try Scratch()
+        try ready(scratch)
+        let output = try turnOn(scratch, goodSources())
+        #expect(output.lines.count == 2)
+        #expect(output.lines.first == "listen acting: on")
+        #expect(output.lines.last?.contains(scratch.paths.database.path) == true)
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen on names missing LuLu permission alone and still switches on")
+    func listenOnPermissionMissing() throws {
+        let scratch = try Scratch()
+        try writePolicy(scratch)
+        try writeReport(scratch, permission: .missing, ts: 1_800_000_000, lostSince: 1_799_999_000)
+        let output = try turnOn(scratch, goodSources())
+        #expect(output.lines.count == 4)
+        #expect(output.lines[2].contains("permission: missing since"))
+        #expect(output.lines[2].contains("run coral permission"))
+        #expect(output.lines.last == "run coral doctor for the full check")
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen on names LuLu passive mode alone and still switches on")
+    func listenOnPassiveAlone() throws {
+        let scratch = try Scratch()
+        try ready(scratch)
+        let output = try turnOn(scratch, goodSources(passive: .on))
+        #expect(output.lines.count == 4)
+        #expect(output.lines[2].contains("passive mode is on (no alerts are shown)"))
+        #expect(output.lines.last == "run coral doctor for the full check")
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen on names a missing policy alone and still switches on")
+    func listenOnPolicyMissingAlone() throws {
+        let scratch = try Scratch()
+        try writeReport(scratch, permission: .granted, ts: 1_800_000_000)
+        let output = try turnOn(scratch, goodSources())
+        #expect(output.lines.count == 4)
+        #expect(output.lines[2].hasPrefix("policy: does not load:"))
+        #expect(output.lines[2].contains("missing policy file"))
+        #expect(output.lines.last == "run coral doctor for the full check")
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen on names an invalid policy alone and still switches on")
+    func listenOnPolicyInvalidAlone() throws {
+        let scratch = try Scratch()
+        try writePolicy(scratch, "no_such_key = true\n")
+        try writeReport(scratch, permission: .granted, ts: 1_800_000_000)
+        let output = try turnOn(scratch, goodSources())
+        #expect(output.lines.count == 4)
+        #expect(output.lines[2].hasPrefix("policy: does not load:"))
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen on names a listener that is not running alone and still switches on")
+    func listenOnListenerDeadAlone() throws {
+        let scratch = try Scratch()
+        try ready(scratch)
+        let output = try turnOn(scratch, goodSources(alive: false))
+        #expect(output.lines.count == 4)
+        #expect(output.lines[2].contains("listener: not running (last report pid 4242"))
+        #expect(output.lines.last == "run coral doctor for the full check")
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen on names an unregistered background job alone and still switches on")
+    func listenOnJobMissingAlone() throws {
+        let scratch = try Scratch()
+        try ready(scratch)
+        let output = try turnOn(scratch, goodSources(job: .notRegistered))
+        #expect(output.lines.count == 4)
+        #expect(output.lines[2] == "background job: not registered - run coral install")
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen on names a judge program not found at its configured place and still switches on")
+    func listenOnJudgeMissingAlone() throws {
+        let scratch = try Scratch()
+        try writePolicy(
+            scratch, "on_undecided = \"leave\"\n\n[judge]\nomp = \"/opt/invented/my-omp\"\n")
+        try writeReport(scratch, permission: .granted, ts: 1_800_000_000)
+        let output = try turnOn(scratch, goodSources(judgeFound: false))
+        #expect(output.lines.count == 4)
+        #expect(output.lines[2].contains("judge program /opt/invented/my-omp not found"))
+        #expect(output.lines.last == "run coral doctor for the full check")
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen on with everything missing names each thing, points to doctor, still switches on")
+    func listenOnEverythingMissing() throws {
+        let scratch = try Scratch()
+        let output = try turnOn(
+            scratch, goodSources(passive: .on, job: .notRegistered, judgeFound: false))
+        #expect(output.lines.count == 9)
+        #expect(output.lines.first == "listen acting: on")
+        #expect(
+            output.lines[2] == "permission: unknown (no listener report) - run coral permission")
+        #expect(output.lines[3].contains("passive mode is on (no alerts are shown)"))
+        #expect(output.lines[4].hasPrefix("policy: does not load:"))
+        #expect(output.lines[5] == "listener: not running")
+        #expect(output.lines[6] == "background job: not registered - run coral install")
+        #expect(output.lines[7].contains("judge program omp not found"))
+        #expect(output.lines.last == "run coral doctor for the full check")
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen on with a stale report says what was last reported and guesses nothing")
+    func listenOnStaleReport() throws {
+        let scratch = try Scratch()
+        try writePolicy(scratch)
+        try writeReport(scratch, permission: .granted, ts: 1_800_000_000 - 1000)
+        let output = try turnOn(scratch, goodSources())
+        #expect(output.lines.count == 5)
+        #expect(output.lines[2].contains("permission: granted at last report"))
+        #expect(output.lines[2].contains("(stale)"))
+        #expect(output.lines[3].contains("listener: stale report from pid 4242"))
+        #expect(output.lines.last == "run coral doctor for the full check")
+        #expect(try scratch.open().isOn())
+    }
+
+    @Test("listen off prints as before even when sources would find everything missing")
+    func listenOffIgnoresSources() throws {
+        let scratch = try Scratch()
+        let output = try ListenCommand.setOn(
+            false, paths: scratch.paths, home: scratch.home, ledger: try scratch.open(),
+            journal: JournalFile(paths: scratch.paths),
+            sources: goodSources(passive: .on, job: .notFound, judgeFound: false),
+            now: Self.switchOnNow)
+        #expect(output.lines.count == 2)
+        #expect(output.lines.first == "listen acting: off, log-only")
+        #expect(try !scratch.open().isOn())
     }
 
     @Test("C14.24: check dumps a full verified window and changes nothing in it")
