@@ -111,4 +111,11 @@ public protocol Notifier: Sendable {
 
 public protocol SessionState: Sendable {
     func status() -> SessionStatus
+    /// Whether the main display is asleep, asked apart from the lock because a sleeping
+    /// display also counts as locked. Defaults to false for states that do not offer it.
+    func displayAsleep() -> Bool
+}
+
+extension SessionState {
+    public func displayAsleep() -> Bool { false }
 }

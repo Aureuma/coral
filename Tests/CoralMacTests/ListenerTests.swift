@@ -173,6 +173,7 @@ import Testing
         let session: FakeSessionState
         let notifier: FakeNotifier
         let policyBox: Locked<Data?>
+        let passive = Locked<LuLuPassiveMode>(.off)
         let shutdowns = Locked(0)
         let savedCounter = Locked(0)
         let programsByPID = Locked<[Int32: Program]>([:])
@@ -251,6 +252,7 @@ import Testing
             let judge = self.judge
             let shutdowns = self.shutdowns
             let policyBox = self.policyBox
+            let passive = self.passive
             let made = Listener(
                 home: "/Users/ada", statusURL: paths.status, windows: windows,
                 verifier: verifier, rules: rules, judge: judge,
@@ -264,7 +266,8 @@ import Testing
                 diagnostics: RotatingFile(url: paths.log),
                 policyData: { policyBox.value },
                 policyStore: PolicyStore(home: "/Users/ada"),
-                actingAllowed: actingAllowed, pressLock: pressLock)
+                actingAllowed: actingAllowed, pressLock: pressLock,
+                passiveMode: { passive.value })
             listener.update { $0 = made }
             return made
         }
@@ -340,6 +343,13 @@ import Testing
         }
 
         func status() -> ListenStatus? { try? ListenStatus.load(from: paths.status) }
+
+        func diagLines() -> [String] {
+            guard let data = try? Data(contentsOf: paths.log),
+                let text = String(data: data, encoding: .utf8)
+            else { return [] }
+            return text.split(separator: "\n").map(String.init)
+        }
 
         func start(_ listener: Listener) -> Task<Void, Never> {
             Task { await listener.run() }
@@ -581,6 +591,66 @@ import Testing
 
     // MARK: - L07/L11: one listener through the flock
 
+    @Test func diagnosticsWriteNothingOver1000UnchangedPolls() async {
+        let h = Harness()
+        let listener = h.makeListener()
+        let runTask = h.start(listener)
+        await h.park()
+        for _ in 0..<1000 {
+            h.clock.advance(by: .milliseconds(500))
+            await h.clock.waitForSleepers(1)
+            await h.settle()
+        }
+        await h.stop(listener, runTask)
+        let lines = h.diagLines()
+        #expect(lines.count == 2)
+        #expect(lines.first?.contains("listener started version=") == true)
+        #expect(lines.first?.contains("pid=") == true)
+        #expect(lines.last?.contains("listener stopped") == true)
+    }
+
+    @Test func diagnosticsLogChangesOnly() async {
+        let h = Harness()
+        let listener = h.makeListener()
+        let runTask = h.start(listener)
+        await h.park()
+        await h.step(seconds: 1)
+        h.session.state.update { $0 = .locked }
+        await h.step(seconds: 1)
+        await h.step(seconds: 1)
+        h.session.state.update { $0 = .usable }
+        await h.step(seconds: 1)
+        h.session.displayAsleepState.update { $0 = true }
+        await h.step(seconds: 1)
+        h.session.displayAsleepState.update { $0 = false }
+        await h.step(seconds: 1)
+        h.passive.update { $0 = .on }
+        await h.step(seconds: 1)
+        h.passive.update { $0 = .off }
+        await h.step(seconds: 1)
+        h.ledger.state.update { $0.on = false }
+        await h.step(seconds: 1)
+        h.ledger.state.update { $0.on = true }
+        await h.step(seconds: 1)
+        h.windowsFake.state.update { $0.unavailable = .noPermission }
+        await h.step(seconds: 2)
+        h.windowsFake.state.update { $0.unavailable = nil }
+        await h.step(seconds: 2)
+        await h.stop(listener, runTask)
+        let lines = h.diagLines()
+        func count(_ needle: String) -> Int { lines.filter { $0.contains(needle) }.count }
+        #expect(count("screen locked") == 1)
+        #expect(count("screen usable") == 1)
+        #expect(count("display asleep") == 1)
+        #expect(count("display awake") == 1)
+        #expect(count("LuLu passive mode on") == 1)
+        #expect(count("LuLu passive mode off") == 1)
+        #expect(count("switch off") == 1)
+        #expect(count("switch on") >= 1)
+        #expect(count("permission for LuLu lost") == 1)
+        #expect(count("permission for LuLu back") == 1)
+    }
+
     @Test("L07 a second listener waits on listen.lock and takes over when the first exits")
     func listenerLockContention() async {
         let a = Harness()
@@ -627,12 +697,13 @@ import Testing
     func permissionLossAndReturn() async {
         let h = Harness()
         let snap = h.snapshot(number: 1, pid: 1401)
-        h.addWindow(snap)
         h.verifyOK(pid: 1401)
-        h.windowsFake.state.update { $0.unavailable = .noPermission }
         let listener = h.makeListener()
         let run = h.start(listener)
         await h.park()
+        await h.step(seconds: 1)
+        h.windowsFake.state.update { $0.unavailable = .noPermission }
+        h.addWindow(snap)
         await h.step(seconds: 3)
         await h.stepUntil(
             { h.notifier.state.value.posted.contains(.permissionLost) }, seconds: 300)

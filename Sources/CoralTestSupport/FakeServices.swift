@@ -122,10 +122,13 @@ public final class FakeSessionState: SessionState {
 
     public let faults: Faults<Call>
     public let state = Locked(SessionStatus.usable)
+    public let displayAsleepState = Locked(false)
 
     public init(clock: FakeClock) { faults = Faults(clock: clock) }
 
     public func status() -> SessionStatus {
         faults.enterBlocking(.status) == nil ? state.value : .locked
     }
+
+    public func displayAsleep() -> Bool { displayAsleepState.value }
 }

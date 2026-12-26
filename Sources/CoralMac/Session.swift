@@ -13,6 +13,10 @@ public struct SystemSessionState: SessionState {
 
     public init() {}
 
+    public func displayAsleep() -> Bool {
+        CGDisplayIsAsleep(CGMainDisplayID()) != 0
+    }
+
     public func status() -> SessionStatus {
         let display = CGMainDisplayID()
         return Self.status(

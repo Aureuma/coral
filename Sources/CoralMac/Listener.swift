@@ -142,6 +142,11 @@ public actor Listener {
     private var lastSession: SessionStatus?
     private var lockedSinceWall: Date?
     private var lastSwitch: Bool?
+    /// Last display and passive-mode readings for the change lines in the diagnostics log.
+    private var lastDisplayAsleep: Bool?
+    private var lastPassive: LuLuPassiveMode?
+    private var lastReportedPermission: ListenStatus.Permission?
+    private let passiveMode: @Sendable () -> LuLuPassiveMode
     private var lastStop: String?
     /// The journal could not be read. Looked at again until the owner has removed it.
     private var journalDamaged = false
@@ -200,6 +205,7 @@ public actor Listener {
         policyStore: PolicyStore,
         actingAllowed: Bool,
         pressLock: URL,
+        passiveMode: @escaping @Sendable () -> LuLuPassiveMode = { .unknown },
         environment: [String: String] = ProcessInfo.processInfo.environment,
         pid: Int32 = ProcessInfo.processInfo.processIdentifier
     ) {
@@ -226,6 +232,7 @@ public actor Listener {
         self.judgeSettingsKey = judgeSettingsKey
         self.policyStore = policyStore
         self.actingAllowed = actingAllowed
+        self.passiveMode = passiveMode
         self.checkCounts = {
             guard let system = verifier as? SystemProgramVerifier else { return (0, 0) }
             return (system.busyThreads, system.abandonedThreads)
@@ -268,7 +275,8 @@ public actor Listener {
             decisionLog: DecisionLog(url: paths.decisionLog),
             diagnostics: RotatingFile(url: paths.log),
             policyData: { try PrivateFile.readPolicy(paths.policy) }, policyStore: store,
-            actingAllowed: OwnSignature.actingAllowed(), pressLock: ListenLock.userPressLock)
+            actingAllowed: OwnSignature.actingAllowed(), pressLock: ListenLock.userPressLock,
+            passiveMode: { SystemLuLuChecker.passiveMode(in: SystemLuLuChecker.folder) })
     }
 
     /// The session watcher reports usable/locked changes here at once.
@@ -279,7 +287,11 @@ public actor Listener {
         if status == .locked, lockedSinceWall == nil { lockedSinceWall = wall.now }
         if status == .usable { lockedSinceWall = nil }
         guard status != lastSession else { return }
+        let hadPrevious = lastSession != nil
         lastSession = status
+        if hadPrevious {
+            writeDiag(status == .locked ? "screen locked" : "screen usable")
+        }
         deliver(.session(status))
     }
 
@@ -300,6 +312,7 @@ public actor Listener {
         guard !terminating else { return }
         terminating = true
         ended = true
+        writeDiag("listener stopped")
         loopTask?.cancel()
         await loopTask?.value
         if let running = pressTask {
@@ -371,14 +384,30 @@ public actor Listener {
             knownRuleIDs = Set(rules.map(\.uuid))
         }
         await pollExternal(initial: true)
+        writeDiag(
+            "listener started version=\(CoralVersion.current) pid=\(statusState.pid) "
+                + "switch=\(lastSwitch == true ? "on" : "off")")
         writeStatus(force: true)
     }
 
     /// Session, switch, stop file, policy and owner revision, delivered when they change.
     private func pollExternal(initial: Bool = false) async {
         sessionChanged(session.status())
+        let asleep = session.displayAsleep()
+        if let lastDisplayAsleep, asleep != lastDisplayAsleep {
+            writeDiag(asleep ? "display asleep" : "display awake")
+        }
+        lastDisplayAsleep = asleep
+        let passive = passiveMode()
+        if let lastPassive, passive != .unknown, lastPassive != .unknown, passive != lastPassive {
+            writeDiag(passive == .on ? "LuLu passive mode on" : "LuLu passive mode off")
+        }
+        if passive != .unknown { lastPassive = passive }
         let on = (try? press.ledger.isOn()) ?? false
         if initial || on != lastSwitch {
+            if !initial, lastSwitch != nil, on != lastSwitch {
+                writeDiag(on ? "switch on" : "switch off")
+            }
             lastSwitch = on
             deliver(.switchChanged(on: on))
         }
@@ -878,6 +907,19 @@ public actor Listener {
         statusState.ts = Int(wall.now.timeIntervalSince1970)
         statusState.permission =
             book.permissionMissing ? .missing : everListed ? .granted : .unknown
+        if let lastReportedPermission, statusState.permission != lastReportedPermission {
+            switch (lastReportedPermission, statusState.permission) {
+            case (.granted, .missing):
+                writeDiag("permission for LuLu lost")
+            case (_, .missing):
+                writeDiag("permission for LuLu not granted")
+            case (.missing, .granted):
+                writeDiag("permission for LuLu back")
+            default:
+                break
+            }
+        }
+        lastReportedPermission = statusState.permission
         statusState.permissionLostSince = book.permissionLostSince.map(wallSeconds(since:))
         statusState.screenLockedSince =
             lockedSinceWall.map { Int($0.timeIntervalSince1970) }
@@ -899,7 +941,8 @@ public actor Listener {
     }
 
     private func writeDiag(_ line: String) {
-        try? diagnostics.append(Data(DisplayText.clean(line, limit: 500).utf8))
+        let stamped = "\(DisplayText.time(wall.now)) \(DisplayText.clean(line, limit: 500))"
+        try? diagnostics.append(Data(stamped.utf8))
     }
 
     private static func judgeKey(of settings: JudgeSettings) -> (String, String, Int) {
