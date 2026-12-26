@@ -228,9 +228,6 @@ public struct CoralInstaller: Sendable {
                 lines += try makeLink()
             } else if layout.makeLink && fromHomebrew {
                 lines += try removeOwnLink()
-            } else if moving != nil, linkPoints(to: Self.binary(in: former.app)) {
-                try remove(link, "link")
-                lines.append("removed link at \(link.path(percentEncoded: false)): its app has moved")
             }
         } catch {
             throw failure(["the new app is in place, but: \(error)"], after: lines, switchLine)

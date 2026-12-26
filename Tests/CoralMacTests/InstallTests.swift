@@ -536,6 +536,28 @@ private struct Crash: Error {}
                 == move.new.app.appending(path: "Contents/MacOS/coral").path())
     }
 
+    @Test("A move with --no-link leaves the link to the former app alone")
+    func moveNoLinkKeepsLink() throws {
+        let move = try Move()
+        try installed(move)
+        #expect(linkExists(home: move.home))
+        let noLink = InstallLayout(app: move.new.app, dataDirectory: nil, makeLink: false)
+        let forgotten = move.forgotten
+        let installer = CoralInstaller(
+            layout: noLink, home: move.home,
+            sourceExecutable: try source(in: move.folder, content: "new"),
+            identity: developerIdentity, signer: FakeSigner(),
+            service: ListenerService(layout: noLink, driver: move.newDriver),
+            formerService: ListenerService(layout: move.old, driver: move.oldDriver),
+            forget: { app in forgotten.update { $0.append(app.path) } })
+
+        _ = try installer.install()
+
+        #expect(try binaryText(at: move.new) == "new")
+        #expect(!exists(move.old.app))
+        #expect(linkExists(home: move.home))
+    }
+
     @Test("A folder that cannot be written stops the move before anything changes")
     func notWritable() throws {
         let move = try Move()
