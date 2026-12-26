@@ -74,6 +74,7 @@ gh release list -R Aureuma/coral
 gh run list -R Aureuma/coral -w ci.yml -b main -L 3
 gh api repos/Aureuma/coral/rulesets
 gh workflow list -R Aureuma/homebrew-coral --all
+gh api repos/Aureuma/homebrew-coral/commits/main --jq .sha
 ```
 
 - The working tree is clean and `main` matches `origin`.
@@ -85,8 +86,9 @@ gh workflow list -R Aureuma/homebrew-coral --all
   without activity.
 - macOS, Xcode and Swift are current stable releases and match the pins in the workflows,
   the README and [setup.md](setup.md).
-- The tap commit pinned in CI includes the latest change to the tap's formula template and
-  `scripts/smoke.rb`.
+- The tap commit pinned in CI (`ref:` in `.github/workflows/ci.yml`) includes the latest change
+  to the tap's formula template and `scripts/smoke.rb`. The last command above prints tap `main`;
+  it must equal the pin.
 - The live cases in [test-cases-live.md](test-cases-live.md) that the release relies on have
   passed on this build on a real Mac. CI cannot prove permissions or live presses.
 
@@ -95,18 +97,20 @@ gh workflow list -R Aureuma/homebrew-coral --all
 The version is the next minor. Follow [Release names](#release-names). To read what changed:
 
 ```sh
-git log --oneline "$(git describe --tags --abbrev=0)..HEAD"
+git log --oneline "$(git describe --tags --abbrev=0 2>/dev/null || echo origin/main)..HEAD"
 ```
 
-For the first release there is no earlier tag; read the whole history.
+Before the first tag the fallback reads `origin/main..HEAD`; for the first release commit itself
+that is one commit, so read the whole history instead.
 
 ### 2. Prepare the release commit
 
 In one commit of its own, set the version to `X.Y.0`, add the changelog entry and add
-`docs/releases/vX.Y.0.md`.
+`docs/releases/vX.Y.0.md`. Add `README.md` too when it changes; for the first release, delete its
+`remove-at-first-release` line in this commit.
 
 ```sh
-git add Sources/CoralCore/Version.swift CHANGELOG.md docs/releases/vX.Y.0.md
+git add Sources/CoralCore/Version.swift CHANGELOG.md docs/releases/vX.Y.0.md README.md
 git commit -m "release: vX.Y.0"
 ```
 
@@ -114,24 +118,27 @@ git commit -m "release: vX.Y.0"
 
 The release commit stays off `main` until it has been rehearsed. Run the live cases on a build of
 this commit. After that only `docs/releases/vX.Y.0.md`, `CHANGELOG.md` and `README.md` may be
-amended: `git diff --stat <tested> HEAD` must list nothing else. Note the tested commit in the
-release's issue. Replace or remove every `[DRAFT` sentence before the push, because `audit` reads
+amended: `git diff --stat <tested> HEAD` must list nothing else. Note the tested commit in
+issue 2. Replace or remove every `[DRAFT` sentence before the push, because `audit` reads
 the notes too and CI fails on a marker.
 
 ```sh
 git fetch origin
+git status --porcelain   # must print nothing: preview archives HEAD, not a dirty tree
 swift format lint --strict -r Sources Tests Tools Package.swift
 swift build -c release --only-use-versions-from-resolved-file
 swift test --no-parallel --only-use-versions-from-resolved-file
 swift Tools/Release.swift audit origin/main HEAD
 swift Tools/Release.swift self-test
 swift Tools/Release.swift preview
+(cd .build/dist && shasum -a 256 -c checksums.txt)   # must print OK
 swift Tools/Release.swift rehearse --candidate
 ```
 
 `preview` writes `coral-X.Y.0-source.tar.gz` and `checksums.txt` to `.build/dist`, from the
-committed files only. `rehearse` runs the tag checks without a tag. With `--candidate` it also
-takes a commit that is not on `main` yet, if that commit is a direct child of `origin/main`.
+committed files only, and clears `.build/dist` first, so run it before `rehearse`. `rehearse`
+runs the tag checks without a tag. With `--candidate` it also takes a commit that is not on
+`main` yet, if that commit is a direct child of `origin/main`.
 
 Push the commit to a release branch and rehearse the release workflow there. A manual run does
 everything except publishing:
@@ -143,13 +150,20 @@ gh run list -R Aureuma/coral -w release.yml -L 1
 gh run watch <run-id> -R Aureuma/coral --exit-status
 ```
 
-Read the `coral-source` and `coral-notes` files of that run. Also check from a fresh clone of the
-branch that `.build/release/coral --version` prints `coral X.Y.0`.
+Read the `coral-source` and `coral-notes` files of that run, and check a fresh clone of the branch:
 
-A failed rehearsal costs no version number. Repair the release commit and push the branch again.
-A fault elsewhere is fixed on `main` first; then rebase the release commit onto it. Both checks
-fail when `main` has moved. A change to anything but the three files above needs the live cases
-again.
+```sh
+gh run download <run-id> -R Aureuma/coral -n coral-source -n coral-notes -D /tmp/coral-artifacts
+git clone --branch release/vX.Y.0 https://github.com/Aureuma/coral.git /tmp/coral-fresh
+(cd /tmp/coral-fresh && swift build -c release --only-use-versions-from-resolved-file \
+  && .build/release/coral --version)   # must print: coral X.Y.0
+```
+
+A failed rehearsal costs no version number. Repair the release commit and push the branch again;
+amended history needs a force push: `git push --force-with-lease origin HEAD:refs/heads/release/vX.Y.0`.
+A fault elsewhere is fixed on `main` first; then rebase the release commit onto it.
+`rehearse --candidate` fails when `main` has moved (not a direct child any more). A change to
+anything but the three files above needs the live cases again.
 
 When the rehearsal passed, fast-forward `main` to exactly that commit and wait for CI. Never push
 a trial tag.
@@ -176,21 +190,26 @@ gh run watch <run-id> -R Aureuma/coral --exit-status
 The `release` workflow runs CI again, checks the tag and notes, creates a draft, attaches the two
 files, downloads them to compare and then publishes. Do not create the release by hand.
 
-The publish job runs only for a protected tag. Without the `v*` rule it is skipped rather than
-failed, so a green run alone does not mean the release exists.
+On a tag push, publishing runs only after the tag check passes, protected-tag check included:
+without the `v*` rule the notes job fails, the run is red and publish is skipped. A green tag
+run means the release exists and read back as made. A green manual run is a rehearsal only;
+nothing was published.
 
 ### 5. Verify the release
 
 ```sh
 gh release view vX.Y.0 -R Aureuma/coral --json tagName,name,body,assets,isDraft,isPrerelease
-mkdir /tmp/coral-vX.Y.0 && cd /tmp/coral-vX.Y.0
+d=$(mktemp -d) && cd "$d"
 gh release download vX.Y.0 -R Aureuma/coral
-shasum -a 256 -c checksums.txt
+shasum -a 256 -c checksums.txt   # must print OK
+git clone --branch vX.Y.0 https://github.com/Aureuma/coral.git "$d/coral"
+(cd "$d/coral" && swift build -c release --only-use-versions-from-resolved-file \
+  && swift test --no-parallel --only-use-versions-from-resolved-file \
+  && .build/release/coral --version)   # must print: coral X.Y.0
 ```
 
 The release is a stable one, not a draft, with the agreed title and text and exactly the two
-files. From a fresh clone of the tag, run the locked build, the serial tests and
-`.build/release/coral --version`.
+files.
 
 ### 6. Update the tap
 
@@ -200,10 +219,14 @@ late. To run it now:
 ```sh
 gh workflow run sync.yml -R Aureuma/homebrew-coral --ref main
 gh run list -R Aureuma/homebrew-coral -w sync.yml -L 3
+gh run watch <run-id> -R Aureuma/homebrew-coral --exit-status
+gh api repos/Aureuma/homebrew-coral/contents/Formula/coral.rb --jq .content | base64 -d \
+  | grep -E '^  (url|sha256)'
 ```
 
 The run installs the new formula on a clean Mac before it commits `Formula/coral.rb` and
-`VERSION`. Check the URL, the digest and the commit.
+`VERSION`, and must end green including its install job. The printed URL is the release archive
+and the digest is the one from `checksums.txt` in step 5.
 
 ### 7. Verify the install
 
@@ -216,11 +239,11 @@ brew test aureuma/coral/coral
 coral --version
 ```
 
-`brew` gives you the command line program. The app that answers alerts is a separate copy, made
-by `coral install`; when you test an upgrade, `coral status` must not report different versions.
+`coral --version` must print `coral X.Y.0`. `brew` gives you the command line program. The app
+that answers alerts is a separate copy, made by `coral install`; when you test an upgrade,
+`coral status` must not report different versions.
 
-In the release commit of the first release, delete the README line marked
-`remove-at-first-release`. After it, remove the "does not work yet" note from the tap's README.
+For the first release, remove the tap README's "does not work yet" note now, if it is still there.
 
 ### 8. Move existing installations
 
@@ -229,6 +252,20 @@ the signing team and the data folder. Then compare the signature, the policy, ea
 (`log ID`), a saved stop, the background job and the permission. If something differs, leave Coral
 switched off and roll back: restore the saved app to the same path, and never put an older ledger
 or journal over newer decisions. The owner of the Mac decides when to switch on again.
+
+One-time switch from a locally built version to the published one: if the installed keg is a
+local build (its prefix holds a `LOCAL_COMMIT` file), `brew upgrade coral` will not replace it,
+because both are the same version. While Coral is off and the backup above is done:
+
+```sh
+brew update
+brew reinstall aureuma/coral/coral
+ls "$(brew --prefix aureuma/coral/coral)"   # LOCAL_COMMIT must be absent now
+"$(brew --prefix)/bin/coral" install
+```
+
+Normal updates, published version to published version, stay `brew upgrade coral` followed by
+`coral install`, as in [Updating](setup.md#updating).
 
 ### 9. Clean up
 
@@ -242,17 +279,18 @@ Before the release commit is on `main`, repair it as [step 3](#3-verify-and-rehe
 
 - The release run failed before creating a draft: fix the cause. If the fix needs a new commit,
   it goes into the next minor version, because the pushed tag stays where it is. Otherwise rerun
-  with `gh run rerun <run-id> -R Aureuma/coral --failed`.
+  the whole run with `gh run rerun <run-id> -R Aureuma/coral`.
 - A draft is left behind: the run refuses to reuse it. Delete only the draft release,
   `gh release delete vX.Y.0 -R Aureuma/coral --yes` without `--cleanup-tag`, then rerun.
 - The release is already published and matches: a rerun only verifies it. If it does not match,
   the run fails and changes nothing.
 - The tap did not pick the release up: check that `sync` is enabled
   (`gh workflow enable sync.yml -R Aureuma/homebrew-coral`) and run it by hand.
-- The tap refused the write, for example because `main` moved or a branch rule blocked it: run
-  `sync` again. If a rule needs changing, decide that first; do not force a push.
+- The tap refused the write, for example because `main` moved or a branch rule blocked it:
+  dispatch `sync` by hand again. If a rule needs changing, decide that first; do not force a push.
 - The formula or a tap script is wrong: repair it in the tap through a reviewed pull request and
-  run `sync` again. Never edit the formula's version or digest by hand.
+  dispatch `sync` by hand again, so its smoke and install jobs run even when the formula is
+  already current. Never edit the formula's version or digest by hand.
 - The public install fails: treat the release as unfinished and say so in its notes' known limits
   or in an issue. Fix the tap if the fault is there.
 - The published version is defective: tell users in the README, keep the tag and its files, and
