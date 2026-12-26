@@ -577,6 +577,31 @@ struct JudgeGatewayTests {
         await capped.gateway.shutdown()
     }
 
+    @Test("C10.24: a request that hangs up to its 30s timeout does not hold up the next request")
+    func slowJudgeDoesNotBlockNext() async throws {
+        let clock = FakeClock()
+        let rig = try Rig(clock: clock, timeoutSeconds: 30)
+        try rig.setMode("hang")
+        let slowDone = Locked(false)
+        let slow = Task {
+            let outcomes = await rig.gateway.judge([judgeQuery(host: "slow.example")])
+            slowDone.update { $0 = true }
+            return outcomes
+        }
+        try #require(await rig.waitUntil { rig.requests().count >= 1 })
+        try rig.setMode("answer")
+        let fast = await rig.gateway.judge([judgeQuery(host: "fast.example")])
+        try #require(scores(of: fast[0]) != nil)
+        #expect(slowDone.value == false)
+        clock.advance(by: .seconds(29))
+        clock.advance(by: .milliseconds(900))
+        try #require(await rig.waitUntil(.milliseconds(200)) { slowDone.value } == false)
+        clock.advance(by: .milliseconds(200))
+        let slowOutcomes = await slow.value
+        try #require(failedText(of: slowOutcomes[0])?.contains("30s") == true)
+        await rig.gateway.shutdown()
+    }
+
     @Test("Environment, path search and file stamp helpers")
     func helpers() throws {
         try #require(
