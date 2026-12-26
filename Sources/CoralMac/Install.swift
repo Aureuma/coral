@@ -344,10 +344,22 @@ public struct CoralInstaller: Sendable {
             try bundles.recover()
             interrupted = true
         }
-        guard interrupted,
-            let (_, job) = places.first(where: { InstalledApp(bundle: $0.0.app) != nil })
-        else { return [] }
+        guard interrupted else { return [] }
+        guard let found = places.first(where: { InstalledApp(bundle: $0.0.app) != nil }) else {
+            return []
+        }
+        let (place, job) = found
         let recovered = "an earlier update had been interrupted; recovered the app"
+        // Only a bundle signed as Coral gets its job back; anything else is never run.
+        do {
+            _ = try signer.signature(of: place.app)
+        } catch {
+            return [
+                recovered,
+                "note: the app at \(place.app.path(percentEncoded: false)) was not registered "
+                    + "because its signature cannot be read: \(error)",
+            ]
+        }
         do {
             return [recovered, registrationLine(try job.register())]
         } catch {

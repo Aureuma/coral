@@ -440,6 +440,33 @@ private struct Crash: Error {}
         #expect(try binaryText(at: layout) == (step == .newMovedIn ? "v2" : "v1"))
     }
 
+    @Test("Recovery does not register a job for a backup whose signature cannot be read")
+    func foreignBackupNotRegistered() throws {
+        let folder = try TemporaryFolder()
+        let home = folder.url
+        let layout = InstallLayout.former(home: home)
+        _ = try makeInstaller(
+            home: home, layout: layout, driver: FakeServiceDriver(),
+            source: try source(in: folder, content: "v1")
+        ).install()
+        try FileManager.default.moveItem(at: layout.app, to: layout.backupApp)
+        let signer = FakeSigner()
+        signer.state.update { $0.old = nil }
+        let driver = FakeServiceDriver()
+        let installer = CoralInstaller(
+            layout: layout, home: home,
+            sourceExecutable: try source(in: folder, content: "v2"),
+            identity: developerIdentity, signer: signer,
+            service: ListenerService(layout: layout, driver: driver),
+            forget: { _ in })
+
+        #expect(throws: AppBundleError.self) { try installer.finishInterruptedSwap() }
+
+        #expect(driver.state.value.registerCalls == 0)
+        #expect(try binaryText(at: InstallLayout(app: layout.backupApp)) == "v1")
+        #expect(!exists(layout.app))
+    }
+
     @Test("An app set aside by an interrupted swap still names its data folder")
     func backupNamesDataFolder() throws {
         let folder = try TemporaryFolder()

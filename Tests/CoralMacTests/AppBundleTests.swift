@@ -66,6 +66,16 @@ private struct Crash: Error {}
         try String(contentsOf: binary(at: layout), encoding: .utf8)
     }
 
+    private func plantBundle(at url: URL, content: String) throws {
+        try FileManager.default.createDirectory(
+            at: url.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
+        try Data(content.utf8).write(to: url.appending(path: "Contents/MacOS/coral"))
+    }
+
+    private func plantedText(at url: URL) throws -> String {
+        try String(contentsOf: url.appending(path: "Contents/MacOS/coral"), encoding: .utf8)
+    }
+
     private func plist(at url: URL) throws -> [String: Any] {
         let data = try Data(contentsOf: url)
         return try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] ?? [:]
@@ -405,6 +415,61 @@ private struct Crash: Error {}
         #expect(try binaryText(at: layout) == (newLanded ? "new" : "old"))
         #expect(!FileManager.default.fileExists(atPath: layout.stagingApp.path()))
         #expect(!FileManager.default.fileExists(atPath: layout.backupApp.path()))
+    }
+
+    @Test("A backup whose signature cannot be read is neither moved nor deleted")
+    func foreignBackupRefused() throws {
+        let folder = try TemporaryFolder()
+        let layout = InstallLayout.former(home: folder.url)
+        try plantBundle(at: layout.backupApp, content: "foreign")
+        let signer = FakeSigner()
+        signer.state.update { $0.unreadable = true }
+        let installer = AppBundleInstaller(layout: layout, signer: signer)
+
+        let error = #expect(throws: AppBundleError.self) { try installer.recover() }
+
+        #expect(error?.description.contains(layout.backupApp.path()) == true)
+        #expect(try plantedText(at: layout.backupApp) == "foreign")
+        #expect(!FileManager.default.fileExists(atPath: layout.app.path()))
+    }
+
+    @Test("A backup signed by another team than the app in place stays untouched")
+    func backupOtherTeamRefused() throws {
+        let folder = try TemporaryFolder()
+        let layout = InstallLayout.former(home: folder.url)
+        try install(layout, signer: FakeSigner(), content: "old", in: folder)
+        try plantBundle(at: layout.backupApp, content: "foreign")
+        let signer = FakeSigner()
+        signer.state.update {
+            $0.signatures = [
+                layout.app.path(): BundleSignature(
+                    isAdHoc: false, teamID: "TEAMAAAA001", requirement: "team TEAMAAAA001"),
+                layout.backupApp.path(): BundleSignature(
+                    isAdHoc: false, teamID: "TEAMBBBB002", requirement: "team TEAMBBBB002"),
+            ]
+        }
+        let installer = AppBundleInstaller(layout: layout, signer: signer)
+
+        let error = #expect(throws: AppBundleError.self) { try installer.recover() }
+
+        #expect(error?.description.contains(layout.backupApp.path()) == true)
+        #expect(try plantedText(at: layout.backupApp) == "foreign")
+        #expect(try binaryText(at: layout) == "old")
+    }
+
+    @Test("A staging bundle whose signature cannot be read stays untouched")
+    func foreignStagingRefused() throws {
+        let folder = try TemporaryFolder()
+        let layout = InstallLayout.former(home: folder.url)
+        try plantBundle(at: layout.stagingApp, content: "foreign")
+        let signer = FakeSigner()
+        signer.state.update { $0.unreadable = true }
+        let installer = AppBundleInstaller(layout: layout, signer: signer)
+
+        let error = #expect(throws: AppBundleError.self) { try installer.recover() }
+
+        #expect(error?.description.contains(layout.stagingApp.path()) == true)
+        #expect(try plantedText(at: layout.stagingApp) == "foreign")
     }
 
     @Test("The next install recovers an interrupted swap before building its own")

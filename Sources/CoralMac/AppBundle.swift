@@ -495,9 +495,12 @@ public struct AppBundleInstaller: Sendable {
     public var isInterrupted: Bool { fileExists(backupApp) || fileExists(stagingApp) }
 
     /// Finishes an interrupted swap: the old app comes back when the new one never landed, the
-    /// backup goes when it did, and a half-built staging bundle never survives.
+    /// backup goes when it did, and a half-built staging bundle never survives. A bundle whose
+    /// signature is not Coral's — or, when the app is there, not of its team — is neither moved
+    /// nor deleted: named in the refusal, it stays where it is for its owner to move away.
     public func recover() throws {
         if fileExists(backupApp) {
+            try verifiedSignature(of: backupApp, sameTeamAs: fileExists(layout.app) ? layout.app : nil)
             if fileExists(layout.app) {
                 try FileManager.default.removeItem(at: backupApp)
             } else {
@@ -505,7 +508,39 @@ public struct AppBundleInstaller: Sendable {
             }
         }
         if fileExists(stagingApp) {
+            try verifiedSignature(of: stagingApp, sameTeamAs: nil)
             try FileManager.default.removeItem(at: stagingApp)
+        }
+    }
+
+    /// Throws, naming the bundle, unless a bundle an interrupted swap left behind is signed
+    /// as Coral's. With `reference` there, it must be signed by the same team as it.
+    private func verifiedSignature(of bundle: URL, sameTeamAs reference: URL?) throws {
+        let path = bundle.path(percentEncoded: false)
+        let signature: BundleSignature
+        do {
+            signature = try signer.signature(of: bundle)
+        } catch {
+            throw AppBundleError(
+                "refusing to recover \(path): \(errorMessage(error)); it stays where it is — "
+                    + "move or delete it yourself, then run `coral install` again")
+        }
+        if let reference {
+            let referencePath = reference.path(percentEncoded: false)
+            let expected: BundleSignature
+            do {
+                expected = try signer.signature(of: reference)
+            } catch {
+                throw AppBundleError(
+                    "refusing to recover \(path): the signature of \(referencePath) cannot be read "
+                        + "(\(errorMessage(error))); \(path) stays where it is")
+            }
+            guard signature.teamID == expected.teamID else {
+                throw AppBundleError(
+                    "refusing to recover \(path): it is signed by team \(signature.teamID ?? "none"), "
+                        + "but \(referencePath) by team \(expected.teamID ?? "none"); it stays "
+                        + "where it is — move or delete it yourself, then run `coral install` again")
+            }
         }
     }
 
