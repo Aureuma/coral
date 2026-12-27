@@ -180,6 +180,11 @@ while let raw = readLine(strippingNewline: false) {
             host = String(rest.prefix { $0 != "\"" })
         }
     }
+    if currentMode() == "lateFail" {
+        Thread.sleep(forTimeInterval: 0.3)
+        writeLine(answerObject(id: id, status: 429, message: "late failure"))
+        continue
+    }
     if currentMode() == "failAll" || (currentMode() == "failFirst" && model == "primary-model") {
         writeLine(answerObject(id: id, status: 429, message: "rate limited"))
         continue

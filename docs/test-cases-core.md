@@ -225,6 +225,7 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C10.25 | chat scoring guidance | the message defines telemetry by direction, names the collection-word/`sdk` pattern and score anchors, and asks for temperature 0; no host, vendor or case is named |
 | C10.28 | chat answer | the JSON object in the message gives the scores; a missing, out-of-range or non-JSON score, or an error status, fails only that request |
 | C10.29 | `fallback_model` set, first model answers 429, and both answer 429 | the question is sent once to the fallback model inside the same wait and answered there; when both fail, the failure is delivered after one try each |
+| C10.30 | first model fails after the caller's deadline | no request goes to the fallback model |
 
 ## 11. Ledger and switch
 

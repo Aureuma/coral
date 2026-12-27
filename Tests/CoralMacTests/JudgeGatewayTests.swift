@@ -269,6 +269,23 @@ struct JudgeGatewayTests {
         await rig.gateway.shutdown()
     }
 
+    @Test("C10.30: a failure landing after the deadline never reaches the fallback model")
+    func lateFailureNoFallback() async throws {
+        let clock = FakeClock()
+        let rig = try Rig(
+            clock: clock, timeoutSeconds: 1, model: "primary-model",
+            fallbackModel: "fallback-model")
+        try rig.setMode("lateFail")
+        let task = Task { await rig.gateway.judge([judgeQuery()]) }
+        try #require(await rig.waitUntil { rig.requests().count >= 1 })
+        clock.advance(by: .seconds(2))
+        let outcomes = await task.value
+        try #require(failedText(of: outcomes[0])?.contains("timed out") == true)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(rig.requests().count == 1)
+        await rig.gateway.shutdown()
+    }
+
     @Test("C10.9: the second request uses the same process")
     func sameProcessReused() async throws {
         let rig = try Rig()

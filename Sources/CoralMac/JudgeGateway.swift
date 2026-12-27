@@ -472,8 +472,11 @@ public actor JudgeGateway: Judge {
         else { return }
         // The first model failed (an error answer, never a timeout: a timed-out entry is
         // already resolved): try the fallback model once, inside the same deadline, or
-        // deliver the failure. Dropped and timed-out outcomes never reach this path.
-        if case .failed = outcome, !entry.fallbackUsed, let fallbackModel {
+        // deliver the failure. A failure that lands after the caller's deadline never
+        // reaches the second model. Dropped/timed-out outcomes never reach this path.
+        if case .failed = outcome, !entry.fallbackUsed, let fallbackModel,
+            clock.now < entry.deadline
+        {
             entry.fallbackUsed = true
             entry.requestModel = fallbackModel
             entry.id = ""
