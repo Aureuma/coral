@@ -71,6 +71,7 @@ public actor JudgeGateway: Judge {
 
     private let omp: String
     private let model: String
+    private let format: JudgeFormat
     private let waitLimit: Duration
     private let idleLimit: Duration
     private let clock: any MonotonicClock
@@ -96,12 +97,14 @@ public actor JudgeGateway: Judge {
     private var idleTask: Task<Void, Never>?
 
     public init(
-        omp: String, model: String = "@judge", waitLimit: Duration = .seconds(7),
+        omp: String, model: String = "@judge", format: JudgeFormat = .systemone,
+        waitLimit: Duration = .seconds(7),
         idleLimit: Duration = .seconds(600), clock: any MonotonicClock = SystemMonotonicClock(),
         parentEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) {
         self.omp = omp
         self.model = model
+        self.format = format
         self.waitLimit = waitLimit
         self.idleLimit = idleLimit
         self.clock = clock
@@ -113,7 +116,7 @@ public actor JudgeGateway: Judge {
         parentEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) {
         self.init(
-            omp: settings.omp, model: settings.model,
+            omp: settings.omp, model: settings.model, format: settings.format,
             waitLimit: min(
                 max(.seconds(settings.timeoutSeconds), .seconds(1)), Self.maxConfiguredWait),
             idleLimit: Self.idleExit, clock: clock, parentEnvironment: parentEnvironment)
@@ -238,7 +241,7 @@ public actor JudgeGateway: Judge {
             let id = "\(session.generation)-\(nextID)"
             let line: [UInt8]
             do {
-                line = try JudgeProtocol.request(id: id, model: model, query: entry.query)
+                line = try JudgeProtocol.request(id: id, model: model, format: format, query: entry.query)
             } catch {
                 queued.removeFirst()
                 entry.timeoutTask?.cancel()
@@ -453,7 +456,7 @@ public actor JudgeGateway: Judge {
             touchActivity()
             startEnded()
         }
-        guard let (entry, outcome) = JudgeProtocol.take(line, from: &sent)
+        guard let (entry, outcome) = JudgeProtocol.take(line, from: &sent, format: format)
         else { return }
         entry.timeoutTask?.cancel()
         entry.timeoutTask = nil

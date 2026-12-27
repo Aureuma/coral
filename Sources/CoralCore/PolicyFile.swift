@@ -23,6 +23,7 @@ public struct Cutoffs: Hashable, Sendable {
 public struct JudgeSettings: Hashable, Sendable {
     public var omp = "omp"
     public var model = "@judge"
+    public var format: JudgeFormat = .systemone
     public var timeoutSeconds = 20
 
     public init() {}
@@ -194,6 +195,13 @@ private func judgeSettings(_ table: inout StrictTable, home: String) throws -> J
     var judge = JudgeSettings()
     judge.omp = try table.string("omp") ?? judge.omp
     judge.model = try table.string("model") ?? judge.model
+    if let word = try table.string("format") {
+        guard let format = JudgeFormat(rawValue: word) else {
+            throw PolicyError(
+                "judge.format must be \"systemone\" or \"chat\", not \"\(word)\"")
+        }
+        judge.format = format
+    }
     if let seconds = try table.integer("timeout_seconds") {
         guard seconds > 0 else { throw PolicyError("judge.timeout_seconds must be greater than zero") }
         guard seconds <= 300 else { throw PolicyError("judge.timeout_seconds must be at most 300") }

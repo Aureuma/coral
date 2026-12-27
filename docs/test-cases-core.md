@@ -222,6 +222,8 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C10.21 | request body | exactly program, path, signer, host, port, policy, about, and the four questions: no owner choices, arguments or pid |
 | C10.22 | request resent after a replaced gateway | never reported as a failure |
 | C10.23 | `timeout_seconds = 20` and `= 3` | caller waits 7 s; 3 s |
+| C10.25 | `format = "chat"` request | one chat-completions message with the same connection data and the four questions |
+| C10.28 | `format = "chat"` answer | the JSON object in the message gives the scores; a missing, out-of-range or non-JSON score, or an error status, fails only that request |
 
 ## 11. Ledger and switch
 

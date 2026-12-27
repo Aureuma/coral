@@ -425,6 +425,8 @@ import Testing
         #expect(CoralDoctor.modelHost(of: "https://api.example.com/v1")?.port == 443)
         #expect(CoralDoctor.modelHost(of: "models.example.com")?.host == "models.example.com")
         #expect(CoralDoctor.modelHost(of: "some-model") == nil)
+        #expect(CoralDoctor.modelHost(of: "anthropic/claude-sonnet-5-6:low")?.host == "api.anthropic.com")
+        #expect(CoralDoctor.modelHost(of: "anthropic/claude-sonnet-5-6:low")?.port == 443)
     }
 
     private func rule(

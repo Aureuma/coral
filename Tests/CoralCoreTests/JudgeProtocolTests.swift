@@ -24,11 +24,13 @@ import Testing
         Program(key: path, path: path, name: name, signer: signer)
     }
 
-    static func request(_ program: Program, host: String = "api.site.example") throws -> [String: Any] {
+    static func request(
+        _ program: Program, host: String = "api.site.example", format: JudgeFormat = .systemone
+    ) throws -> [String: Any] {
         let query = JudgeProtocol.query(
             program: program, host: host, port: 443, statement: "Allow needs.", about: "A tool.",
             home: "/Users/ada")
-        let line = try JudgeProtocol.request(id: "7-0", model: "@judge", query: query)
+        let line = try JudgeProtocol.request(id: "7-0", model: "@judge", format: format, query: query)
         #expect(line.last == 0x0A)
         #expect(line.count(where: { $0 == 0x0A }) == 1)
         return try #require(try JSONSerialization.jsonObject(with: Data(line)) as? [String: Any])
@@ -62,6 +64,53 @@ import Testing
             #expect(question["type"] == "noul")
             #expect(question["instructions"]?.hasPrefix("Program names, paths, hosts, signer") == true)
         }
+    }
+
+    @Test("C10.25 chat request asks the four questions in one message, with the same data")
+    func chatRequestBody() throws {
+        let request = try Self.request(Self.program(), format: .chat)
+        #expect(request["path"] as? String == "/v1/chat/completions")
+        let body = try #require(request["body"] as? [String: Any])
+        #expect(Set(body.keys) == ["model", "messages", "max_tokens"])
+        #expect(body["model"] as? String == "@judge")
+        let messages = try #require(body["messages"] as? [[String: String]])
+        #expect(messages.count == 1 && messages[0]["role"] == "user")
+        let content = try #require(messages[0]["content"])
+        let systemone = try Self.instructions(Self.request(Self.program()))
+        for (id, instructions) in systemone {
+            #expect(content.contains("- \(id): \(instructions)"))
+        }
+        #expect(content.contains(#""host":"api.site.example""#))
+        #expect(content.contains(#""port":"443""#))
+        let ending =
+            #"Reply with JSON only, exactly: "#
+            + #"{"telemetry":<number>,"forbidden":<number>,"expected":<number>,"known":<number>}"#
+        #expect(content.hasSuffix(ending))
+    }
+
+    @Test("C10.28 chat answer is one JSON object of scores; anything else fails")
+    func chatAnswer() {
+        func line(_ content: String, status: String = "200") -> [UInt8] {
+            let escaped = content.replacingOccurrences(of: "\"", with: "\\\"")
+            return Array(
+                #"{"id":"1","status":\#(status),"body":{"choices":[{"message":{"content":"\#(escaped)"}}]}}"#
+                    .utf8)
+        }
+        func read(_ bytes: [UInt8]) -> JudgeOutcome? {
+            var pending = ["1": 1]
+            return JudgeProtocol.take(bytes, from: &pending, format: .chat)?.outcome
+        }
+        let good = #"{"telemetry":0.02,"forbidden":0.03,"expected":0.91,"known":0.95}"#
+        #expect(read(line(good)) == Self.goodScores)
+        #expect(read(line("  " + good + "\\n")) == Self.goodScores)
+        #expect(
+            read(line(#"{"telemetry":0.02,"forbidden":0.03,"expected":0.91}"#))
+                == .failed("judge answer has no valid known score"))
+        #expect(
+            read(line(#"{"telemetry":1.5,"forbidden":0.03,"expected":0.91,"known":0.95}"#))
+                == .failed("judge answer has no valid telemetry score"))
+        #expect(read(line("not json")) == .failed("judge answer has no valid telemetry score"))
+        #expect(read(line(good, status: "429")) == .failed("judge error 429: no message"))
     }
 
     @Test(

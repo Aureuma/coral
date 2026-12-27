@@ -171,7 +171,10 @@ shared_hosts = ["rented.example"]
 
 `[judge]`: `omp` is the judge program (default `omp`, searched in `/opt/homebrew/bin`,
 `/usr/bin` and `/bin`; `~/` is your home folder), `model` its model (default `@judge`, omp's
-judge role), and `timeout_seconds` from 1 to 300 (default 20).
+judge role), `format` how the model is asked (`systemone`, the default, asks a decisions
+model omp's four questions natively; `chat` asks a chat model the same questions in one
+message and reads the four scores back as JSON — use it for a model omp serves only as a
+chat model, and name that model in `model`), and `timeout_seconds` from 1 to 300 (default 20).
 
 ```toml
 [judge]

@@ -85,6 +85,7 @@ private let broken: [(String, String)] = [
     @Test func emptyFileHasTheDefaults() throws {  // C1.1
         let policy = try load("")
         #expect(policy.judge.timeoutSeconds == 20 && policy.judge.model == "@judge")
+        #expect(policy.judge.format == .systemone)
         #expect(policy.cutoffs.blockTelemetry == 0.75 && policy.cutoffs.allowForbiddenMax == 0.25)
         #expect(policy.onUndecided == .leave)
     }
@@ -102,6 +103,16 @@ private let broken: [(String, String)] = [
 
     @Test func timeoutAtTheCapLoads() throws {  // C1.3
         #expect(try load("[judge]\ntimeout_seconds = 300").judge.timeoutSeconds == 300)
+    }
+
+    @Test(arguments: [("chat", JudgeFormat.chat), ("systemone", JudgeFormat.systemone)])
+    func judgeFormatWords(word: String, value: JudgeFormat) throws {  // C1.3
+        #expect(try load("[judge]\nformat = \"\(word)\"").judge.format == value)
+    }
+
+    @Test func judgeFormatWordRefused() {  // C1.3
+        let error = #expect(throws: PolicyError.self) { try load("[judge]\nformat = \"carrier\"") }
+        #expect(error?.description.contains("\"systemone\" or \"chat\"") == true)
     }
 
     @Test(arguments: broken)

@@ -77,6 +77,8 @@ func writeLine(_ line: String) {
     FileHandle.standardOutput.write(Data((line + "\n").utf8))
 }
 
+var requestPath = ""
+
 func answerObject(
     id: String, telemetry: Double = 0.05, status: Any = 200, message: String? = nil,
     omitKnown: Bool = false
@@ -84,6 +86,11 @@ func answerObject(
     var body: [String: Any] = [:]
     if let message {
         body = ["error": ["message": message, "type": "not_found"]]
+    } else if requestPath == "/v1/chat/completions" {
+        var scores = "{\"telemetry\":\(telemetry),\"forbidden\":0.06,\"expected\":0.91"
+        if !omitKnown { scores += ",\"known\":0.95" }
+        scores += "}"
+        body = ["choices": [["message": ["role": "assistant", "content": scores]]]]
     } else {
         func entry(_ value: Double) -> [String: Any] { ["type": "noul", "noul": value] }
         var answers: [String: Any] = [
@@ -173,6 +180,7 @@ while let raw = readLine(strippingNewline: false) {
     var host = ""
     if let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] {
         id = object["id"] as? String ?? "\(object["id"] ?? "")"
+        requestPath = object["path"] as? String ?? ""
         let state = (object["body"] as? [String: Any])?["state"] as? [String: Any]
         host = state?["host"] as? String ?? ""
     }

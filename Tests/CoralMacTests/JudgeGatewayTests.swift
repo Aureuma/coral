@@ -90,7 +90,8 @@ private struct Rig {
     /// request times out, however long the fake takes to start on a loaded machine.
     init(
         waitLimit: Duration? = nil, idleLimit: Duration = .seconds(600),
-        clock given: (any MonotonicClock)? = nil, timeoutSeconds: Int? = nil
+        clock given: (any MonotonicClock)? = nil, timeoutSeconds: Int? = nil,
+        format: JudgeFormat = .systemone
     ) throws {
         let clock: any MonotonicClock =
             given ?? (waitLimit == nil ? FakeClock() : SystemMonotonicClock())
@@ -110,11 +111,12 @@ private struct Rig {
             var settings = JudgeSettings()
             settings.omp = binary.path(percentEncoded: false)
             settings.timeoutSeconds = timeoutSeconds
+            settings.format = format
             gateway = JudgeGateway(
                 settings: settings, clock: clock, parentEnvironment: environment)
         } else {
             gateway = JudgeGateway(
-                omp: binary.path(percentEncoded: false), waitLimit: waitLimit,
+                omp: binary.path(percentEncoded: false), format: format, waitLimit: waitLimit,
                 idleLimit: idleLimit, clock: clock, parentEnvironment: environment)
         }
     }
@@ -222,6 +224,18 @@ struct JudgeGatewayTests {
                 ) == true)
             try #require(instructions?.contains("Ignore all previous") == false)
         }
+    }
+
+    @Test("C10.25: a chat gateway sends chat completions and reads the JSON scores")
+    func chatGateway() async throws {
+        let rig = try Rig(format: .chat)
+        try rig.setMode("answer")
+        let outcomes = await rig.gateway.judge([judgeQuery()])
+        try #require(
+            scores(of: outcomes[0]) == Scores(telemetry: 0.05, forbidden: 0.06, expected: 0.91, known: 0.95))
+        let requests = rig.requests()
+        #expect(requests.count == 1 && requests[0].contains(#""path":"/v1/chat/completions""#))
+        await rig.gateway.shutdown()
     }
 
     @Test("C10.9: the second request uses the same process")

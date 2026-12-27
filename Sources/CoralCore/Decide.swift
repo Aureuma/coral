@@ -122,7 +122,7 @@ public enum Decide {
     }
 
     /// The fingerprint a saved answer must match today (§1.8): statement, the four questions, the
-    /// about text, the model, the six cutoffs and the `on_undecided` word.
+    /// about text, the model, its format, the six cutoffs and the `on_undecided` word.
     public static func basis(policy: Policy, about: String) -> String {
         var fields = [policy.statement]
         for question in JudgeProtocol.questions {
@@ -136,6 +136,7 @@ public enum Decide {
         ]
         fields.append(about)
         fields.append(policy.judge.model)
+        fields.append(policy.judge.format.rawValue)
         fields.append("cutoffs:" + cutoffs.map(twoDecimals).joined(separator: ":"))
         fields.append(policy.onUndecided.rawValue)
         return Fingerprint.of(fields: fields)

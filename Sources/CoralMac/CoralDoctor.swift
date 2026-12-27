@@ -216,10 +216,12 @@ public enum CoralDoctor {
         return nil
     }
 
-    /// The host a judge model talks to: `@judge` is the hosted model, a URL gives its host,
-    /// a dotted name is itself. Anything else names no host (nil).
+    /// The host a judge model talks to: `@judge` is the hosted model, an Anthropic model
+    /// talks to Anthropic's API, a URL gives its host, a dotted name is itself. Anything
+    /// else names no host (nil).
     public static func modelHost(of model: String) -> (host: String, port: UInt16)? {
         if model == "@judge" { return ("generativelanguage.googleapis.com", 443) }
+        if model.hasPrefix("anthropic/") { return ("api.anthropic.com", 443) }
         if model.contains("://") {
             guard let components = URLComponents(string: model), let host = components.host else {
                 return nil

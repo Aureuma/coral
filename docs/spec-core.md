@@ -27,6 +27,7 @@ File: `~/.config/coral/policy.toml` (TOML). Coral never overwrites it. The whole
 | `shared_hosts` | [string] | [] | Extra suffixes where anyone can rent a name (§1.9) |
 | `[judge] omp` | string | `"omp"` | Judge program, non-empty. A leading `~/` is the home folder; `~` anywhere else is literal |
 | `[judge] model` | string | `"@judge"` | Non-blank |
+| `[judge] format` | `"systemone"`, `"chat"` | `"systemone"` | How the model is asked (§3.2). Any other value is refused, naming the two valid values |
 | `[judge] timeout_seconds` | int 1 to 300 | 20 | The cap stops a setting that waits for ever. The wait for an answer counts from when a request is sent to the ready gateway, at most this many seconds (at most 30; 7 s when no policy timeout applies); waiting in the queue behind sent requests has its own 40 s limit, so one attempt (queue plus sent wait) is at most 70 s (§3.4). A rate-limit answer and omp's fallback attempt need the larger wait |
 | `[cutoffs] block_telemetry` | 0 to 1 | 0.75 | Block at or above this score |
 | `[cutoffs] block_forbidden` | 0 to 1 | 0.70 | |
@@ -150,7 +151,7 @@ The first `[[about]]` whose `programs` match (prefix without case) and for which
 ### 1.8 Fingerprints
 
 - **Text fingerprint**: FNV-1a 64 over the file's bytes (offset `cbf29ce484222325`, prime `100000001b3`), 16 lowercase hex digits. Empty input gives `cbf29ce484222325`.
-- **Basis**: the same hash over a list of strings, each followed by byte `0xff`: statement; for each of the four questions its id and instructions; the about text for this program; the judge model; the six cutoffs as `cutoffs:%.2f:%.2f:%.2f:%.2f:%.2f:%.2f` in table order; the `on_undecided` word.
+- **Basis**: the same hash over a list of strings, each followed by byte `0xff`: statement; for each of the four questions its id and instructions; the about text for this program; the judge model; its format; the six cutoffs as `cutoffs:%.2f:%.2f:%.2f:%.2f:%.2f:%.2f` in table order; the `on_undecided` word.
 
 A saved judge answer is reused only if its basis equals today's. The basis does not cover the block and allow entries, which are checked first anyway.
 
@@ -256,6 +257,8 @@ The first line is a banner without `id` (`{"ready":true,"version":"…"}`): the 
 
 `signer` is `"apple"`, `"ad_hoc"`, `"unsigned"` or `{"developer":"Developer ID Application: …"}`. Ids are unique for the life of the listener. There is no cancel message; a late answer is dropped by its id. Requests run side by side and answers may come in any order.
 
+With `[judge] format = "chat"` the same data and questions go instead in one message to `/v1/chat/completions`, for a chat model omp does not serve as a decisions model: the message is the untrusted-data sentence, "Answer each question with a probability between 0 and 1 that the answer is yes.", the connection as one JSON object with the same fields as `state` above, the four questions with the same instructions, and "Reply with JSON only, exactly: `{"telemetry":<number>,"forbidden":<number>,"expected":<number>,"known":<number>}`". The body also holds `max_tokens: 200`. A chat answer is `{"choices":[{"message":{"content":"…"}}]}` where the content is that JSON object.
+
 An answer:
 
 ```json
@@ -277,7 +280,7 @@ The questions are fixed and never contain text from the alert.
 
 - A line that is not JSON, not an object, has no id or an unknown id, or repeats an answered id is ignored. The first answer wins.
 - `status` must be the integer 200. Anything else (missing, null, a string, a bool, `200.0`) is an error: `judge error <status>: <message cut to 200 characters>`, the message taken from `body.error.message`, `body.error`, `body.message`, else `no message`.
-- Every one of the four questions needs a finite number `noul` from 0 to 1, else the request fails. One failed request never hides another.
+- Every one of the four questions needs a finite number `noul` from 0 to 1, else the request fails. One failed request never hides another. For `chat`, the message content (trimmed) must be one JSON object whose four values are numbers from 0 to 1, under the same failure words.
 - Lines end at LF. A line above 1 MiB is discarded through its newline.
 
 Failure texts: `failed to start judge <path>: <e>`, `judge timed out after Ns`, `judge exited (status) without answering`, shown as `the judge failed: <e>`.
