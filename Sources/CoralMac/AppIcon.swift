@@ -31,7 +31,7 @@ public enum AppIcon {
 
     /// One square rendering. Up to 32 pixels the shield would blur into the branch, so the branch
     /// stands alone there, larger and heavier.
-    static func image(pixels: Int) throws -> CGImage {
+    public static func image(pixels: Int) throws -> CGImage {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
             let context = CGContext(
                 data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,

@@ -111,6 +111,25 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
         #expect(try journal.stopRecord() == stop)
     }
 
+    @Test("listen on with clearStop false sets the switch and keeps the stop file")
+    func listenOnKeepsStop() throws {
+        let scratch = try Scratch()
+        let ledger = try scratch.open()
+        try ledger.setOn(false)
+        let journal = JournalFile(paths: scratch.paths)
+        let stop = StopRecord(
+            reason: "conflict", at: Date(timeIntervalSince1970: 1_800_000_000), pid: 7)
+        try journal.saveStop(stop)
+
+        let output = try ListenCommand.setOn(
+            true, paths: scratch.paths, home: scratch.home, ledger: ledger, journal: journal,
+            clearStop: false)
+
+        #expect(output.lines.first == "listen acting: on")
+        #expect(try ledger.isOn())
+        #expect(try journal.stopRecord() == stop)
+    }
+
     @Test("C14.7: a damaged journal warns once, the switch is still set, the journal bytes stay unchanged")
     func damagedJournalWarns() throws {
         let scratch = try Scratch()

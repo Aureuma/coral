@@ -38,7 +38,9 @@ public struct ListenOnSources: Sendable {
 
 /// `coral listen on|off` and `coral listen check` (§8.1 of spec-core, §§11–12 of spec-live).
 public enum ListenCommand {
-    /// Sets the one switch in the ledger. `on` also removes the stop file. The journal is never
+    /// Sets the one switch in the ledger. `on` also removes the stop file, unless `clearStop`
+    /// is false: the window passes false so a stop that arrives after its review survives, and
+    /// only the CLI `listen on` passes true. The journal is never
     /// touched: an open intent is worked off at listener start and can stop Coral again, and a
     /// damaged journal keeps Coral stopped. Both print one warning line in those cases and still
     /// set the switch. Prints the ledger path that was switched.
@@ -52,7 +54,7 @@ public enum ListenCommand {
     /// last reported, never guessed at. `listen off` ignores `sources` and prints as before.
     public static func setOn(
         _ on: Bool, paths: CoralPaths, home: String, ledger: any LedgerStore, journal: any Journal,
-        sources: ListenOnSources? = nil, now: Date = Date()
+        sources: ListenOnSources? = nil, now: Date = Date(), clearStop: Bool = true
     ) throws -> CommandOutput {
         let journalPath = DisplayText.clean(paths.journal.path(percentEncoded: false))
         var warning: String?
@@ -68,7 +70,7 @@ public enum ListenCommand {
                 + "Coral stays stopped until it is settled"
         }
         try ledger.setOn(on)
-        if on { try journal.removeStop() }
+        if on, clearStop { try journal.removeStop() }
         let line = on ? "listen acting: on" : "listen acting: off, log-only"
         var lines = [
             line,

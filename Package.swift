@@ -18,10 +18,11 @@ let package = Package(
             name: "CoralMac",
             dependencies: ["CoralCore", .product(name: "Subprocess", package: "swift-subprocess")],
             resources: [.embedInCode("Licenses.txt")]),
+        .target(name: "CoralUI", dependencies: ["CoralCore", "CoralMac"]),
         .executableTarget(
             name: "coral",
             dependencies: [
-                "CoralCore", "CoralMac",
+                "CoralCore", "CoralMac", "CoralUI",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]),
         .target(name: "CoralTestSupport", dependencies: ["CoralCore"]),
@@ -32,6 +33,9 @@ let package = Package(
                 "coral", "CoralMac", "CoralTestSupport",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]),
+        .testTarget(
+            name: "CoralUITests",
+            dependencies: ["CoralUI", "CoralMac", "CoralTestSupport"]),
     ],
     swiftLanguageModes: [.v6]
 )
