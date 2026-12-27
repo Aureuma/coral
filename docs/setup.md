@@ -66,12 +66,18 @@ Open a new terminal if `omp` is not found right after installing. Then give omp 
 
 ```yaml
 modelRoles:
-  judge: typesafe/jev-1.14.0
+  judge: anthropic/claude-sonnet-5-6
 ```
 
-Use a model of a provider you signed in to. `omp models --kind all` lists the models, and
+Use a chat model of a provider you signed in to. `omp models --kind all` lists the models, and
 [omp's model documentation](https://github.com/can1357/oh-my-pi/blob/main/docs/models.md)
 describes the judge role. A provider may charge for use.
+
+When Coral cannot decide an alert itself, it sends that connection's details (program name,
+the end of its path, signer, host, port, your statement and the about text) to the model you
+have set in omp — omp's judge role by default, or the model you name in `[judge] model`. Set
+`[judge] fallback_model` to a second model and Coral asks it once, inside the same wait, only
+when the first model's answer fails outright.
 
 The background listener searches only `/opt/homebrew/bin`, `/usr/bin` and `/bin`. If
 `command -v omp` printed another place, name it at the end of your policy
