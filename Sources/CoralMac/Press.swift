@@ -285,7 +285,7 @@ public final class Press {
                 context.ledgerID = try ledger.record(
                     Self.ledgerRule(
                         program: context.program, endpoint: snapshot.endpoint, action: context.action,
-                        duration: context.wanted, now: wall.now),
+                        duration: context.wanted, pid: snapshot.pid, now: wall.now),
                     decision, at: wall.now)
             } catch {
                 return abortReport(&context, .unavailable("the ledger is unreadable: \(error)"))
@@ -896,13 +896,15 @@ public final class Press {
     static func shownDuration(_ duration: RuleDuration) -> ShownDuration {
         switch duration {
         case .always: return .always
+        case .processLifetime: return .processLifetime
         case .once: return .once
         case .hours(let hours): return .expires(hours: hours, minutes: 0)
         }
     }
 
     private static func ledgerRule(
-        program: Program?, endpoint: Endpoint, action: RuleAction, duration: RuleDuration, now: Date
+        program: Program?, endpoint: Endpoint, action: RuleAction, duration: RuleDuration,
+        pid: Int32, now: Date
     ) -> LuLuRule {
         guard let program else {
             return LuLuRule(
@@ -913,6 +915,7 @@ public final class Press {
         let expiration: Int?
         switch duration {
         case .always: expiration = nil
+        case .processLifetime: expiration = nil
         case .once: expiration = nil
         case .hours(let hours): expiration = Int(now.timeIntervalSince1970) + hours * 3600
         }
@@ -921,6 +924,7 @@ public final class Press {
             signer: program.signer, host: host, port: String(endpoint.port), action: action,
             kind: 3, matchType: .exact, disabled: false,
             created: Int(now.timeIntervalSince1970), scope: 1, expiration: expiration,
+            pid: duration == .processLifetime ? Int(pid) : nil,
             temporary: duration != .always)
     }
 

@@ -823,6 +823,20 @@ import Testing
         #expect(isChanged(harness.driver.openDetails(token)))
     }
 
+    @Test("The process lifetime duration is selected without touching the time fields")
+    func setProcessLifetime() {
+        let harness = Harness(FakeWindow(scope: "Remote Endpoint"))
+        guard let (token, _) = harness.boundFull() else {
+            Issue.record("no full reading")
+            return
+        }
+        #expect(harness.driver.setDuration(.processLifetime, in: token) == .done)
+        #expect(harness.window.selectedDuration == "Process lifetime")
+        #expect(harness.window.hoursField.fields["AXValue"] == "")
+        #expect(harness.window.minutesField.fields["AXValue"] == "")
+        #expect(harness.full(token)?.duration == .processLifetime)
+    }
+
     @Test("Hours are set within range and read back; out of range is refused untouched")
     func setHours() {
         let harness = Harness(FakeWindow(scope: "Remote Endpoint"))

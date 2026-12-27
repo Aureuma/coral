@@ -31,7 +31,7 @@ is left to you. Then the first of these that applies decides:
 8. The judge's scores for this connection from the last 23 hours, if nothing they rest on changed.
 9. The judge. It is asked about ports 53, 80 and 443, and never about its own program.
    Under `allow_all` it is also asked about a named host, or names recovered for a bare
-   address, on any other port. A bare address on another port is allowed for 23 hours
+   address, on any other port. A bare address on another port is allowed for the process lifetime
    without the judge under `allow_all`, and left open under `leave`.
 10. `on_undecided`.
 
@@ -252,7 +252,7 @@ require_signer = true
 ports = ["53", "80", "443"]
 ```
 
-A connection to a bare address is then allowed for 23 hours at a time.
+A connection to a bare address is then allowed for the process lifetime.
 
 ### Allow a private network
 
@@ -277,8 +277,8 @@ statement = "Allow what a program needs. Do not allow telemetry."
 
 ### `leave` or `allow_all`
 
-With `allow_all`, whatever nothing decides is allowed: for 23 hours when the judge is unsure,
-for 1 hour when the judge fails or cannot be reached. **That means an unknown or unsigned
+With `allow_all`, whatever nothing decides is allowed: for the process lifetime, whether the
+judge is unsure or fails or cannot be reached. **That means an unknown or unsigned
 program, including malware, gets through, and it keeps getting through while the judge is
 down.** You are not asked. Blocks still apply, but only the ones you wrote or recorded and
 the ones the judge is sure of. Choose it only if a stopped program costs you more than an

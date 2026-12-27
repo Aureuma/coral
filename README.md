@@ -14,11 +14,9 @@ coral permission
 coral listen on
 ```
 
-The Homebrew command works from the first release on; until then, [build from source](docs/setup.md#build-from-source). <!-- remove-at-first-release -->
-
-Homebrew builds the command, and `coral install` puts the app together in `/Applications` and
-signs it with your certificate. `coral permission` opens System Settings and says what to click. Coral is off, and you
-stay in charge of LuLu's alerts, until you run `coral listen on`.
+Homebrew builds the command, and `coral install` puts the app in `/Applications`, signed with
+your certificate. `coral permission` opens System Settings and says what to click. `coral doctor`
+checks everything, including the judge, before you turn Coral on. Until then, Coral is off.
 
 ## What you need first
 
@@ -59,7 +57,7 @@ Run `coral policy check` after editing. [The policy guide](docs/policy.md) has e
 | `coral allow ID` / `coral block ID` | Records your decision; `allow` is refused if the policy blocks it |
 | `coral undo ID` | Removes that decision (LuLu's saved rule stays) |
 | `coral doctor` | Checks the installation and suggests fixes |
-| `coral notify on` | Turns on notifications when Coral needs you |
+| `coral notify on` | Asks macOS to allow notifications |
 
 ## What can go wrong
 
@@ -69,6 +67,9 @@ Run `coral policy check` after editing. [The policy guide](docs/policy.md) has e
   connect.
 - Coral does not protect you from a program already running as your user ([security](SECURITY.md)).
 - It is young software, made for LuLu 4.6.0 on macOS 27.3. A newer LuLu may change its alert window.
+
+The 24-hour unattended run and the locked-screen test have not been done on a real Mac
+([what else is not yet proven](docs/releases/v0.3.0.md#not-yet-proven-on-a-real-mac)).
 
 ## What leaves your Mac
 

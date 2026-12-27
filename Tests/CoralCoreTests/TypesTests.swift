@@ -18,6 +18,12 @@ import Testing
         #expect(Fingerprint.of(fields: ["ab", "c"]) != Fingerprint.of(fields: ["a", "bc"]))
     }
 
+    @Test(arguments: [RuleDuration.always, .processLifetime, .hours(5), .once])
+    func ruleDurationSurvivesEncoding(duration: RuleDuration) throws {
+        let data = try JSONEncoder().encode(duration)
+        #expect(try JSONDecoder().decode(RuleDuration.self, from: data) == duration)
+    }
+
     @Test func journalSurvivesEncoding() throws {
         let lulu = ProcessIdentity(pid: 7, startSeconds: 8, startMicroseconds: 9)
         let state = JournalState(

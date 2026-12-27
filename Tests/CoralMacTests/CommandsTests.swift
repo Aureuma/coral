@@ -331,7 +331,7 @@ private func fixtureRules() -> LuLuRulesFile {
             ],
             policy: try policy(), judge: fake, json: false, now: start, home: "/home/tester")
         #expect(judged.lines[0].contains("decision=allow source=judge button=Allow"))
-        #expect(judged.lines[0].contains("duration=Expires in 23 hours"))
+        #expect(judged.lines[0].contains("duration=Process lifetime"))
         #expect(judged.lines[0].contains("scores=telemetry=0.05,forbidden=0.05,expected=0.90,known=0.95"))
         #expect(fake.state.value.asked.count == 1)
 
@@ -366,7 +366,7 @@ private func fixtureRules() -> LuLuRulesFile {
         #expect(object?["label"] as? String == "one")
         #expect(object?["program"] as? String == "tool")
         #expect(object?["decision"] as? String == "allow")
-        #expect(object?["duration"] as? String == "Expires in 23 hours")
+        #expect(object?["duration"] as? String == "Process lifetime")
         #expect(object?["button"] as? String == "Allow")
         #expect(object?["on_undecided"] as? String == "allow_all")
         #expect(object?["elapsed_ms"] as? Int != nil)

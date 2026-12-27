@@ -429,6 +429,7 @@ public struct AlertBook: Sendable {
             switch decision.duration {
             case .once: needed = [button, .once]
             case .always: needed = [button, .always, .scope]
+            case .processLifetime: needed = [button, .processLifetime, .scope]
             case .hours: needed = [button, .expires, .scope]
             }
         } else {
@@ -445,6 +446,7 @@ public struct AlertBook: Sendable {
         case .block: "the Block button"
         case .scope: "the scope menu"
         case .always: "the Always duration"
+        case .processLifetime: "the Process lifetime duration"
         case .once: "the Once duration"
         case .expires: "the Expires in duration"
         }

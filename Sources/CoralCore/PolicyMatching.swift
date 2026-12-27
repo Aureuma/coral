@@ -146,8 +146,9 @@ extension Policy {
             decision.duration = .hours(hours)
             decision.reason += "; this allow expires after \(hours) hours"
         } else if request.shownAddress != nil && entry.hosts.isEmpty && !entry.anyHost {
-            decision.duration = .hours(23)
-            decision.reason += "; bare address under a host-unrestricted allow, pressed for 23 hours only"
+            decision.duration = .processLifetime
+            decision.reason +=
+                "; bare address under a host-unrestricted allow, pressed for the process lifetime"
         }
         return PolicyMatch(step: step, decision: decision, byName: false)
     }
@@ -155,15 +156,16 @@ extension Policy {
     private func allowedByOwner(_ choice: OwnerChoice, _ request: Request) -> PolicyMatch {
         let decision = Decision(
             verdict: .allow, source: .owner, reason: "you allowed this connection",
-            duration: request.shownAddress == nil ? .always : .hours(remainingHours(choice, request.now)))
+            duration: request.shownAddress == nil ? .always : ownerDuration(choice, request.now))
         return PolicyMatch(step: .ownerAllow, decision: decision, byName: false)
     }
 
-    /// What is left of the owner's decision, rounded up, at most 23; 23 without an expiry or after it.
-    private func remainingHours(_ choice: OwnerChoice, _ now: Date) -> Int {
-        guard let expiration = choice.expiration else { return 23 }
+    /// What is left of an expiring owner decision, rounded up, at most 23 hours; the process
+    /// lifetime without an expiry or after it.
+    private func ownerDuration(_ choice: OwnerChoice, _ now: Date) -> RuleDuration {
+        guard let expiration = choice.expiration else { return .processLifetime }
         let hours = ((Double(expiration) - now.timeIntervalSince1970) / 3600).rounded(.up)
-        return hours >= 1 ? Int(min(hours, 23)) : 23
+        return hours >= 1 ? .hours(Int(min(hours, 23))) : .processLifetime
     }
 }
 

@@ -6,8 +6,8 @@ extension Policy {
         var lines = [
             onUndecided == .leave
                 ? "when nothing decides: the alert is left open for you (on_undecided = \"leave\")"
-                : "when nothing decides: Allow is pressed for 23 hours, and for 1 hour when the judge "
-                    + "fails (on_undecided = \"allow_all\")",
+                : "when nothing decides: Allow is pressed for the process lifetime "
+                    + "(on_undecided = \"allow_all\")",
             statement.isEmpty
                 ? "statement for the judge: none"
                 : "statement for the judge: \"\(DisplayText.quotable(statement, limit: 200))\"",

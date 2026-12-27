@@ -609,14 +609,15 @@
     "expect": {
       "about": "",
       "decided_without_judge": true,
-      "expires_hours": 23,
+      "expires_hours": null,
       "judge_calls": 0,
-      "reason": "my own projects; bare address under a host-unrestricted allow, pressed for 23 hours only",
+      "process_lifetime": true,
+      "reason": "my own projects; bare address under a host-unrestricted allow, pressed for the process lifetime",
       "source": "policy",
       "verdict": "allow"
     },
     "host": "198.51.100.7",
-    "id": "allow-folder-bare-ip-23h",
+    "id": "allow-folder-bare-ip-process-lifetime",
     "judge_scores": {
       "expected": 0.95,
       "forbidden": 0.02,
@@ -1440,7 +1441,7 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "judge unsure (the program is not signed by Apple or a known developer; who it is is not clear); on_undecided = \"allow_all\" presses Allow for 23 hours",
+      "reason": "judge unsure (the program is not signed by Apple or a known developer; who it is is not clear); on_undecided = \"allow_all\" presses Allow for the process lifetime",
       "source": "judge",
       "verdict": "allow"
     },
@@ -1498,14 +1499,14 @@
     "expect": {
       "about": "",
       "decided_without_judge": false,
-      "expires_hours": 1,
+      "expires_hours": null,
       "judge_calls": 1,
-      "reason": "the judge failed: gateway down; on_undecided = \"allow_all\" presses Allow for 1 hour",
+      "reason": "the judge failed: gateway down; on_undecided = \"allow_all\" presses Allow for the process lifetime",
       "source": "fallback",
       "verdict": "allow"
     },
     "host": "www.site.example",
-    "id": "undecided-allow-all-failure-1h",
+    "id": "undecided-allow-all-failure-process-lifetime",
     "judge_scores": null,
     "on_undecided": "allow_all",
     "owner_choices": [],
@@ -1525,7 +1526,7 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 0,
-      "reason": "port 8443 is not judged and the address is a bare IP with no name to judge; on_undecided = \"allow_all\" presses Allow for 23 hours",
+      "reason": "port 8443 is not judged and the address is a bare IP with no name to judge; on_undecided = \"allow_all\" presses Allow for the process lifetime",
       "source": "fallback",
       "verdict": "allow"
     },
@@ -1585,7 +1586,7 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 0,
-      "reason": "this is the judge's own program; it cannot be judged (asking would need this connection) and no fixed policy covers it; on_undecided = \"allow_all\" presses Allow for 23 hours",
+      "reason": "this is the judge's own program; it cannot be judged (asking would need this connection) and no fixed policy covers it; on_undecided = \"allow_all\" presses Allow for the process lifetime",
       "source": "fallback",
       "verdict": "allow"
     },

@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Aureuma/homebrew-coral
-          ref: f012c4adf1d38841f113068eb1bd26c9fa3c011a
+          ref: 77f415daf6c81d3f8fe7344ed2f2b4bd4b7a0f46
           path: coral-tap
           persist-credentials: false
       - name: Install a preview through the pinned tap

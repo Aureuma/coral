@@ -62,7 +62,7 @@ public enum ShownDuration: Hashable, Sendable {
 
 /// A control a press may need.
 public enum AlertControl: Hashable, Sendable {
-    case allow, block, scope, always, once, expires
+    case allow, block, scope, always, processLifetime, once, expires
 }
 
 /// A completely read alert. All texts come from strangers.

@@ -175,6 +175,26 @@ import Testing
             RuleComparison.of([noExpiry], intent: intent, windowGone: false), "no-expiry")
     }
 
+    @Test("process lifetime rules confirm by their pid tie, a permanent or timed rule conflicts")
+    func processLifetimeRules() {
+        let intent = Self.intent(duration: .processLifetime)
+        let tied = Self.exactRule("tied", pid: 4242, temporary: true)
+        Self.expectConfirmed(
+            RuleComparison.of([tied], intent: intent, windowGone: false), "tied")
+        Self.expectConflict(
+            RuleComparison.of([Self.exactRule("permanent")], intent: intent, windowGone: false),
+            "permanent")
+        let timed = Self.exactRule(
+            "timed",
+            expiration: Int(Self.pressTime.timeIntervalSince1970) + 3600, pid: 4242, temporary: true)
+        Self.expectConflict(
+            RuleComparison.of([timed], intent: intent, windowGone: false), "timed")
+        Self.expectConflict(
+            RuleComparison.of(
+                [Self.exactRule("untied", temporary: true)], intent: intent, windowGone: false),
+            "untied")
+    }
+
     @Test("P25 new rules for other programs are ignored, wider or opposite")
     func otherPrograms() {
         let intent = Self.intent()

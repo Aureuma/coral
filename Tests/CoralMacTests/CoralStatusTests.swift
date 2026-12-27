@@ -315,7 +315,7 @@ import Testing
         let report = await gather(scratch: scratch, sources: sources(scratch: scratch))
         #expect(report.onUndecided == .allowAll)
         let text = text(report)
-        #expect(text.contains("allow for 23 hours, even when unsure"))
+        #expect(text.contains("allow for the process lifetime, even when unsure"))
         #expect(text.components(separatedBy: "allow_all").count - 1 == 1)
         #expect(!text.contains("warning: on_undecided"))
         #expect(try json(report)["policy"] as? [String: Any] != nil)

@@ -85,7 +85,7 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C4.2 | same, P matched by signer | signed P to an address | — |
 | C4.3 | same | P to an unblocked name | A, permanent |
 | C4.4 | same | P to the blocked name | B |
-| C4.5 | allow Q without hosts, no blocks for Q; general blocks exist | Q to `203.0.113.200` outside them | A for 23 h |
+| C4.5 | allow Q without hosts, no blocks for Q; general blocks exist | Q to `203.0.113.200` outside them | A for the process lifetime |
 | C4.6 | same | Q to a name | A, permanent |
 | C4.7 | entry ports `["53","49152-65535"]`, `expires_hours = 23` | port 52000; port 443 | A for 23 h; — |
 | C4.8 | two entries: those ports with expiry, then the same without ports | port 49991; port 443 | 23 h; permanent |
@@ -167,14 +167,14 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C8.5 | `allow` | telemetry or forbidden .50 | dropped: same reason |
 | C8.6 | `allow` | protective cases | dropped: same reason |
 | C8.7 | allow_all | unsigned good; unsigned high; bare address high; bare address good | A; B; B; A |
-| C8.8 | allow_all | judge error | A for 1 h, source fallback, reason names `allow_all` |
+| C8.8 | allow_all | judge error | A for the process lifetime, source fallback, reason names `allow_all` |
 | C8.9 | allow_all | fixed-blocked host | B policy, 0 calls |
 | C8.10 | allow_all | name on 8443 | judge asked; unsure: A; high: B |
-| C8.11 | allow_all | address on 8443 | A for 23 h, 0 calls |
+| C8.11 | allow_all | address on 8443 | A for the process lifetime, 0 calls |
 | C8.12 | allow_all | judge's own program | A, 0 calls |
 | C8.13 | any | the judge binary or its bundle, not listed | not judged |
 | C8.14 | any | judge binary, fixed-allowed host | fixed A, 0 calls |
-| C8.15 | allow_all, 1, 5, 12 candidate names | all unsure: A 23 h in one judge call; one high: B; one failed: A 1 h | |
+| C8.15 | allow_all, 1, 5, 12 candidate names | all unsure: A for the process lifetime in one judge call; one high: B; one failed: A for the process lifetime | |
 | C8.16 | any | saved scores: high for an unsigned program: B at every setting; good for ad hoc: `allow_all` A, `leave` leave; unsure for a signed program: `allow_all` A, `leave` leave; empty scores: none | |
 | C8.17 | leave | judge error | the alert stays open and is retried; no decision |
 | C8.18 | leave; allow_all | several names, all fixed-blocked | B, permanent, 0 calls |
@@ -324,7 +324,7 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C14.16 | answer timing with one answer | slowest equals last |
 | C14.17 | install restore of the acting state after update | dropped: the switch is in the database and never changed by an update (C14.28) |
 | C14.18 | `doctor` with a block rule on the judge program: exact path, folder, `folder/*`, same key, host `*` or `*.example.com`; other host, allow rule, sibling folder, other identity | reported; not reported |
-| C14.19 | `judge` button and duration | judge: 23 h; policy: Always; `expires_hours = 5`: "Expires in 5 hours"; leave: "none (leave alert)" |
+| C14.19 | `judge` button and duration | judge: Process lifetime; policy: Always; `expires_hours = 5`: "Expires in 5 hours"; leave: "none (leave alert)" |
 | C14.20 | service registration (fake) | label `com.shi-on.coral.listener`, `RunAtLoad`, `KeepAlive`, `ThrottleInterval` 30, data folder passed; unregistered before replacing; missing approval reported |
 | C14.21 | `log --left` with no left entries; `log ID` unknown | `nothing left`; exit 1 |
 | C14.22 | `status --json` in every state (running, not running, stale, stopped, no policy, no ledger) | valid JSON, nothing else on standard output |

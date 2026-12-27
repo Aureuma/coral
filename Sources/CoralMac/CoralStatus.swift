@@ -454,7 +454,7 @@ public enum CoralStatus {
         switch undecided {
         case .leave: return "leave (press nothing)"
         case .allowAll:
-            return "allow_all - allow for 23 hours, even when unsure "
+            return "allow_all - allow for the process lifetime, even when unsure "
                 + "(unknown and unsigned programs get through)"
         }
     }

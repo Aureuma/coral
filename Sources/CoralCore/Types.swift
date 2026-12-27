@@ -110,6 +110,7 @@ public enum Source: String, Hashable, Sendable, Codable {
 
 public enum RuleDuration: Hashable, Sendable, Codable {
     case always
+    case processLifetime
     /// 1 to 23.
     case hours(Int)
     case once

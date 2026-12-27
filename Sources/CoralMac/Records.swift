@@ -327,6 +327,7 @@ public struct LogRecord: Hashable, Sendable, Codable {
         if let decision = chosen {
             switch decision.duration {
             case .always: duration = "always"
+            case .processLifetime: duration = "process lifetime"
             case .once: duration = "once"
             case .hours(let hours):
                 duration = "expires in \(hours) hours"

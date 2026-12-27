@@ -121,6 +121,12 @@ import Testing
         }
         #expect(try #require(Self.snapshot(elements)).pid == 4242)
         #expect(Self.snapshot(elements)?.disabled == [.always, .expires])
+        let processLifetimeDisabled = Self.full.map { element in
+            var element = element
+            if element.title == "Process lifetime" { element.enabled = false }
+            return element
+        }
+        #expect(Self.snapshot(processLifetimeDisabled)?.disabled == [.processLifetime])
     }
 
     @Test("F51: scope, duration and reverse DNS do not change the alert")

@@ -738,8 +738,9 @@ private struct Driver {
                 return .decided(
                     Decision(
                         verdict: .allow, source: .fallback,
-                        reason: "the judge failed: gateway down; on_undecided presses Allow for 1 hour",
-                        duration: .hours(1)))
+                        reason:
+                            "the judge failed: gateway down; on_undecided presses Allow for the process lifetime",
+                        duration: .processLifetime))
             }
             return nil
         }
@@ -767,8 +768,9 @@ private struct Driver {
                 return .decided(
                     Decision(
                         verdict: .allow, source: .fallback,
-                        reason: "the judge failed: gateway down; on_undecided presses Allow for 1 hour",
-                        duration: .hours(1)))
+                        reason:
+                            "the judge failed: gateway down; on_undecided presses Allow for the process lifetime",
+                        duration: .processLifetime))
             }
             return nil
         }

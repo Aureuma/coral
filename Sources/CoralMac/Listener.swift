@@ -859,6 +859,7 @@ public actor Listener {
             line.ledgerID = recovered.ledgerID
             switch recovered.duration {
             case .always: line.duration = "always"
+            case .processLifetime: line.duration = "process lifetime"
             case .once: line.duration = "once"
             case .hours(let hours): line.duration = "expires in \(hours) hours"
             }

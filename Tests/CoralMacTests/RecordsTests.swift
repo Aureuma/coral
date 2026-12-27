@@ -73,6 +73,12 @@ import Testing
         #expect(fields["ledger_id"] as? Int == 4)
         #expect(fields["duration"] as? String == "expires in 23 hours")
         #expect(fields["pid"] == nil)
+
+        let lifetimeDecision = Decision(
+            verdict: .allow, source: .judge, reason: "expected", duration: .processLifetime)
+        let lifetime = Self.record(.pressed(.allow), decision: lifetimeDecision)
+        #expect(lifetime.duration == "process lifetime")
+        #expect(lifetime.expires == nil)
     }
 
     @Test func rotationKeepsOneOldFileAndEndsACutLine() throws {

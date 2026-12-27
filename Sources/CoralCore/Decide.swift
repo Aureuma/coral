@@ -183,7 +183,8 @@ public enum Decide {
             return .decided(
                 Decision(
                     verdict: .allow, source: .policy,
-                    reason: "every name for this address is allowed by the policy", duration: .hours(23)))
+                    reason: "every name for this address is allowed by the policy",
+                    duration: .processLifetime))
         }
         let queries = toJudge.map {
             JudgeProtocol.query(
@@ -211,7 +212,8 @@ public enum Decide {
                 case .blocked(let reason):
                     return .decided(
                         Decision(
-                            verdict: .block, source: .judge, reason: reason, duration: .hours(23),
+                            verdict: .block, source: .judge, reason: reason,
+                            duration: .processLifetime,
                             scores: scores, basis: basis))
                 case .allowed:
                     allowed = true
@@ -226,36 +228,36 @@ public enum Decide {
                 break
             }
         }
-        // A name without a valid answer may be a blocked one sharing this address, so it allows for
-        // 1 hour only, as with one name; a real allow outranks an unsure answer.
+        // A name without a valid answer may be a blocked one sharing this address; a real allow
+        // outranks an unsure answer.
         if let failure {
             return .decided(
                 Decision(
                     verdict: .allow, source: .fallback,
                     reason: "the judge failed: \(failure); "
-                        + "on_undecided = \"allow_all\" presses Allow for 1 hour",
-                    duration: .hours(1)))
+                        + "on_undecided = \"allow_all\" presses Allow for the process lifetime",
+                    duration: .processLifetime))
         }
         if allowed {
             return .decided(
                 Decision(
                     verdict: .allow, source: .judge, reason: "meets the allow rules",
-                    duration: .hours(23)))
+                    duration: .processLifetime))
         }
         if let unsure {
             return .decided(
                 Decision(
                     verdict: .allow, source: .judge,
                     reason:
-                        "judge unsure (\(unsure)); on_undecided = \"allow_all\" presses Allow for 23 hours",
-                    duration: .hours(23)))
+                        "judge unsure (\(unsure)); on_undecided = \"allow_all\" presses Allow for the process lifetime",
+                    duration: .processLifetime))
         }
         return .decided(
             Decision(
                 verdict: .allow, source: .fallback,
                 reason: "the judge failed: no answer; "
-                    + "on_undecided = \"allow_all\" presses Allow for 1 hour",
-                duration: .hours(1)))
+                    + "on_undecided = \"allow_all\" presses Allow for the process lifetime",
+                duration: .processLifetime))
     }
 
     // MARK: - The judge path (§2.2)
@@ -280,8 +282,8 @@ public enum Decide {
                     Decision(
                         verdict: .allow, source: .fallback,
                         reason: "port \(port) is not judged and the address is a bare IP with no name "
-                            + "to judge; on_undecided = \"allow_all\" presses Allow for 23 hours",
-                        duration: .hours(23)))
+                            + "to judge; on_undecided = \"allow_all\" presses Allow for the process lifetime",
+                        duration: .processLifetime))
             }
             return .decided(
                 Decision(
@@ -322,8 +324,8 @@ public enum Decide {
                     verdict: .allow, source: .fallback,
                     reason: "this is the judge's own program; it cannot be judged (asking would need "
                         + "this connection) and no fixed policy covers it; "
-                        + "on_undecided = \"allow_all\" presses Allow for 23 hours",
-                    duration: .hours(23)))
+                        + "on_undecided = \"allow_all\" presses Allow for the process lifetime",
+                    duration: .processLifetime))
         }
         return .decided(
             Decision(
@@ -337,8 +339,9 @@ public enum Decide {
             return .decided(
                 Decision(
                     verdict: .allow, source: .fallback,
-                    reason: "the judge failed: \(why); on_undecided = \"allow_all\" presses Allow for 1 hour",
-                    duration: .hours(1)))
+                    reason:
+                        "the judge failed: \(why); on_undecided = \"allow_all\" presses Allow for the process lifetime",
+                    duration: .processLifetime))
         }
         return .retry(.judgeFailed(why))
     }
@@ -352,21 +355,21 @@ public enum Decide {
         case .blocked(let reason):
             return .decided(
                 Decision(
-                    verdict: .block, source: .judge, reason: reason, duration: .hours(23),
+                    verdict: .block, source: .judge, reason: reason, duration: .processLifetime,
                     scores: scores, basis: basis))
         case .allowed:
             return .decided(
                 Decision(
                     verdict: .allow, source: .judge, reason: "meets the allow rules",
-                    duration: .hours(23), scores: scores, basis: basis))
+                    duration: .processLifetime, scores: scores, basis: basis))
         case .unsure(let reason):
             if policy.onUndecided == .allowAll {
                 return .decided(
                     Decision(
                         verdict: .allow, source: .judge,
                         reason:
-                            "judge unsure (\(reason)); on_undecided = \"allow_all\" presses Allow for 23 hours",
-                        duration: .hours(23), scores: scores, basis: basis))
+                            "judge unsure (\(reason)); on_undecided = \"allow_all\" presses Allow for the process lifetime",
+                        duration: .processLifetime, scores: scores, basis: basis))
             }
             return .decided(
                 Decision(

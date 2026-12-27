@@ -109,6 +109,7 @@ private struct PressBox: @unchecked Sendable {
         private static func shown(_ duration: RuleDuration) -> ShownDuration {
             switch duration {
             case .always: return .always
+            case .processLifetime: return .processLifetime
             case .once: return .once
             case .hours(let hours): return .expires(hours: hours, minutes: 0)
             }
@@ -325,14 +326,15 @@ private struct PressBox: @unchecked Sendable {
 
         func savedRule(
             _ uuid: String = "saved-1", action: RuleAction = .allow, host: String = "example.com",
-            port: String = "443", scope: Int? = 1, expiration: Int? = nil, temporary: Bool = false,
+            port: String = "443", scope: Int? = 1, expiration: Int? = nil, pid: Int? = nil,
+            temporary: Bool = false,
             created: Int = 1_800_000_100, path: String = PressTests.programPath
         ) -> LuLuRule {
             LuLuRule(
                 uuid: uuid, key: PressTests.program.key, path: path, name: "tool",
                 signer: .unsigned, host: host, port: port, action: action, kind: 3,
                 matchType: .exact, disabled: false, created: created, scope: scope,
-                expiration: expiration, pid: nil, temporary: temporary)
+                expiration: expiration, pid: pid, temporary: temporary)
         }
 
         /// A press that runs beside the test, on one actor like the listener's presses.
@@ -503,6 +505,32 @@ private struct PressBox: @unchecked Sendable {
                 Issue.record("expiry \(expiry): expected conflict, got \(report.result)")
             }
             #expect(h.presses.count == 1)
+        }
+    }
+
+    @Test("a process lifetime rule confirms by its pid tie and a permanent rule conflicts")
+    func processLifetimeRule() async {
+        let tiedHarness = Harness()
+        let tiedSnapshot = tiedHarness.ready()
+        let tied = tiedHarness.savedRule(pid: 4242, temporary: true)
+        tiedHarness.windows.afterPress = { [weak tiedHarness] in tiedHarness?.showSavedRule(tied) }
+        let tiedReport = await tiedHarness.press.press(
+            tiedHarness.allow(tiedSnapshot, duration: .processLifetime))
+        #expect(tiedReport.result == .confirmed(savedRuleID: "saved-1"))
+        #expect(
+            tiedHarness.changes.contains(.setDuration(.processLifetime, tiedSnapshot.id.window)))
+
+        let permanentHarness = Harness()
+        let permanentSnapshot = permanentHarness.ready()
+        let permanent = permanentHarness.savedRule()
+        permanentHarness.windows.afterPress = { [weak permanentHarness] in
+            permanentHarness?.showSavedRule(permanent)
+        }
+        let permanentReport = await permanentHarness.press.press(
+            permanentHarness.allow(permanentSnapshot, duration: .processLifetime))
+        guard case .conflict = permanentReport.result else {
+            Issue.record("expected conflict, got \(permanentReport.result)")
+            return
         }
     }
 

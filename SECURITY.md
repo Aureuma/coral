@@ -100,11 +100,11 @@ It is not the default; the default is `"leave"`, which presses nothing.
 
 Under `allow_all`:
 
-- a judge answer that is unsure allows for 23 hours, but blocking scores still block;
-- a judge failure allows for 1 hour;
+- a judge answer that is unsure allows for the process lifetime, but blocking scores still block;
+- a judge failure allows for the process lifetime;
 - on a port the judge is not asked about (not 53, 80 or 443), a bare address allows
-  for 23 hours, and a name is judged first;
-- the judge's own program allows for 23 hours.
+  for the process lifetime, and a name is judged first;
+- the judge's own program allows for the process lifetime.
 
 Unknown and unsigned programs get through when unsure. Even under `allow_all`,
 Coral presses nothing for an unverified program, a changed alert, unsafe input,
