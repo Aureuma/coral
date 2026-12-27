@@ -439,6 +439,49 @@ private func fixtureRules() -> LuLuRulesFile {
         #expect(output.lines[1].contains("\"label\":null"))
     }
 
+    /// Answers after a per-host delay, longest first case slowest, so only real
+    /// concurrency finishes all three quickly.
+    private final class SlowJudge: Judge, @unchecked Sendable {
+        func prepare() async {}
+        func judge(_ queries: [JudgeQuery]) async -> [JudgeOutcome] {
+            let delays: [String: Duration] = [
+                "slow.example": .milliseconds(400),
+                "mid.example": .milliseconds(250),
+                "fast.example": .milliseconds(100),
+            ]
+            for query in queries {
+                try? await Task.sleep(for: delays[query.host] ?? .zero)
+            }
+            return queries.map { _ in .scores(good) }
+        }
+    }
+
+    @Test("judge --file cases run side by side and lines stay in file order")
+    func judgeFileConcurrentInOrder() async throws {
+        let cases = [
+            JudgeCommandCase(
+                label: "slow", path: "/opt/example/tool", host: "slow.example", port: 443,
+                signer: "unsigned"),
+            JudgeCommandCase(
+                label: "mid", path: "/opt/example/tool", host: "mid.example", port: 443,
+                signer: "unsigned"),
+            JudgeCommandCase(
+                label: "fast", path: "/opt/example/tool", host: "fast.example", port: 443,
+                signer: "unsigned"),
+        ]
+        let started = ContinuousClock.now
+        let output = try await JudgeCommand.run(
+            cases: cases, policy: try policy(), judge: SlowJudge(), json: true, now: start,
+            home: "/home/tester")
+        let elapsed = started.duration(to: ContinuousClock.now)
+        #expect(output.lines.count == 3)
+        #expect(output.lines[0].contains("\"label\":\"slow\""))
+        #expect(output.lines[1].contains("\"label\":\"mid\""))
+        #expect(output.lines[2].contains("\"label\":\"fast\""))
+        // Sequential would take at least 750 ms of sleeps alone.
+        #expect(elapsed < .milliseconds(650))
+    }
+
     // MARK: - rules list
 
     @Test("C13.17 C14.12 rules list is byte-identical to the fixtures, filtered included")

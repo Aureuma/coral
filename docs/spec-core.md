@@ -292,7 +292,7 @@ Failure texts: `failed to start judge <path>: <e>`, `judge timed out after Ns`, 
 
 | Constant | Value | Reason |
 |---|---|---|
-| Unanswered requests | 4, abandoned ones included | Bounds memory and load; a request whose caller gave up still occupies the gateway |
+| Unanswered requests | 8, abandoned ones included | Bounds memory and load; a request whose caller gave up still occupies the gateway. omp's gateway answers pipelined chat requests side by side, so 8 in flight is the client's bound, not the provider's |
 | Caller's wait once sent | the policy `timeout_seconds` (at most 30 s; 7 s when no policy timeout applies), counted from when the request is sent | A rate-limit answer plus omp's fallback attempt can need the larger wait |
 | Queue wait | at most 40 s from being asked, until sent; one attempt totals at most 70 s, below the listener watchdog's 90 s (the one resend after a process exit can double it; ticks keep the watchdog fed meanwhile) | Requests behind a slow batch must still be sent and judged, never silently expire unsent at the sent wait's deadline |
 | All 4 overdue | the process is ended within 5 s, waiting requests are sent to a new one | A stuck gateway must not block for ever |

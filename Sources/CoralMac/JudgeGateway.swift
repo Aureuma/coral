@@ -52,7 +52,7 @@ private enum EndCause {
 
 /// The judge process: one warm `omp auth-gateway stdio`, requests told apart by id.
 public actor JudgeGateway: Judge {
-    static let maxUnanswered = 4
+    static let maxUnanswered = 8
     /// The wait used when no policy timeout is supplied.
     static let maxWait: Duration = .seconds(7)
     /// The longest wait a policy `timeout_seconds` can ask for. A provider

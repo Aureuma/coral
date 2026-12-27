@@ -44,10 +44,26 @@ public enum JudgeCommand {
             judgeProgram: Decide.JudgeProgram(
                 path: judgeProgramPath(policy.judge.omp, environment: environment)),
             home: home, now: now)
-        for commandCase in cases {
-            let subject = await subject(for: commandCase, verifier: verifier)
+        // Cases run side by side, as alerts do in the listener (the gateway bounds how
+        // many are sent at once and how long the rest queue); lines stay in file order.
+        let results = try await withThrowingTaskGroup(
+            of: (Int, Subject, Result).self
+        ) { group in
+            for (index, commandCase) in cases.enumerated() {
+                group.addTask {
+                    let subject = await subject(for: commandCase, verifier: verifier)
+                    let result = try await one(
+                        commandCase, subject: subject, context: context, judge: judge)
+                    return (index, subject, result)
+                }
+            }
+            var collected: [(Int, Subject, Result)] = []
+            for try await entry in group { collected.append(entry) }
+            return collected.sorted { $0.0 < $1.0 }
+        }
+        for (index, subject, result) in results {
+            let commandCase = cases[index]
             if let note = subject.note, !output.notes.contains(note) { output.notes.append(note) }
-            let result = try await one(commandCase, subject: subject, context: context, judge: judge)
             output.lines.append(
                 json ? jsonLine(commandCase, subject, result) : textLine(commandCase, subject, result))
         }

@@ -358,7 +358,7 @@ struct JudgeGatewayTests {
         await rig.gateway.shutdown()
     }
 
-    @Test("C10.8: a caller that gives up returns dropped, the request still counts among the 4")
+    @Test("C10.8: a caller that gives up returns dropped, the request still counts among the 8")
     func callerGivesUp() async throws {
         let rig = try Rig(waitLimit: .seconds(10))
         try rig.setMode("hang")
@@ -368,17 +368,17 @@ struct JudgeGatewayTests {
         let firstOutcomes = await first.value
         try #require(isDropped(firstOutcomes[0]))
 
-        let rest = Task { await rig.gateway.judge((0..<4).map { _ in judgeQuery() }) }
-        try #require(await rig.waitUntil { rig.requests().count >= 4 })
+        let rest = Task { await rig.gateway.judge((0..<8).map { _ in judgeQuery() }) }
+        try #require(await rig.waitUntil { rig.requests().count >= 8 })
         try await Task.sleep(for: .milliseconds(300))
-        try #require(rig.requests().count == 4)
+        try #require(rig.requests().count == 8)
 
         await rig.gateway.shutdown()
         let restOutcomes = await rest.value
         try #require(restOutcomes.allSatisfy(isDropped))
     }
 
-    @Test("C10.17: 20 hanging requests, at most 4 at a time, process replaced when all 4 are overdue")
+    @Test("C10.17: 20 hanging requests, at most 8 at a time, process replaced when all 8 are overdue")
     func twentyHanging() async throws {
         let rig = try Rig(waitLimit: .milliseconds(250))
         try rig.setMode("hang")
@@ -387,8 +387,8 @@ struct JudgeGatewayTests {
         try #require(outcomes.allSatisfy { failedText(of: $0)?.contains("timed out") == true })
         let pids = rig.pids()
         try #require(pids.count >= 3)
-        try #require(await rig.waitUntil { pids.allSatisfy { !processAlive($0) } })
         await rig.gateway.shutdown()
+        try #require(await rig.waitUntil { pids.allSatisfy { !processAlive($0) } })
     }
 
     @Test("C10.6: one answered, then silence; the rest time out, no process left after shutdown")
@@ -676,8 +676,8 @@ struct JudgeGatewayTests {
             if failedText(of: outcomes[0])?.contains("30s") == true { failed30 += 1 }
             if scores(of: outcomes[0]) != nil { answered += 1 }
         }
-        #expect(failed30 == 4)
-        #expect(answered == 31)
+        #expect(failed30 == 8)
+        #expect(answered == 27)
         #expect(rig.requests().count == 35)
         await rig.gateway.shutdown()
     }

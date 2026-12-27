@@ -270,7 +270,7 @@ A record says "allow" or "block" only for a press Coral made and confirmed.
 
 ## 10. Judge scheduling and names
 
-- The gateway and its limits are in `spec-core.md` §3: at most 4 unanswered requests, oldest first. The wait for an answer counts from when a request is sent (the policy judge timeout, at most 30 s; 7 s when no policy timeout applies); the queue wait is at most 40 s, so one attempt is at most 70 s, below the 90 s watchdog (the one resend after a process exit can double it, with ticks feeding the watchdog meanwhile).
+- The gateway and its limits are in `spec-core.md` §3: at most 8 unanswered requests, oldest first. The wait for an answer counts from when a request is sent (the policy judge timeout, at most 30 s; 7 s when no policy timeout applies); the queue wait is at most 40 s, so one attempt is at most 70 s, below the 90 s watchdog (the one resend after a process exit can double it, with ticks feeding the watchdog meanwhile).
 - Identical alerts (path, signer, key, host, port) share one judge call.
 - Failures under `leave` are retried after 1, 3 and 30 s, then every 5 minutes, while the alert is open. Failures are never saved as answers. Under `allow_all` a failure is decided at once (Allow for 1 hour). A request dropped for technical reasons is never a failure.
 - A judge call or name lookup never runs on the listener's queue.

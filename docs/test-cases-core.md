@@ -215,7 +215,7 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C10.14 | exits before answering | failure |
 | C10.15 | no request | no process |
 | C10.16 | environment and folder | folder `/`; only `PATH` (fixed), `HOME`, `USER`, `TMPDIR` |
-| C10.17 | 20 hanging requests | at most 4 unanswered; callers return within 7 s; once all 4 are overdue the process ends within 5 s and waiting requests go to a new one |
+| C10.17 | 20 hanging requests | at most 8 unanswered; callers return within 7 s; once all 8 are overdue the process ends within 5 s and waiting requests go to a new one |
 | C10.18 | killed listener | no child left |
 | C10.19 | 10 minutes without requests (controlled clock) | process ended |
 | C10.20 | instruction hidden in program name, path, signer, host | sent only as data; the instructions are unchanged |
