@@ -219,11 +219,11 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C10.18 | killed listener | no child left |
 | C10.19 | 10 minutes without requests (controlled clock) | process ended |
 | C10.20 | instruction hidden in program name, path, signer, host | sent only as data; the instructions are unchanged |
-| C10.21 | request body | exactly program, path, signer, host, port, policy, about, and the four questions: no owner choices, arguments or pid |
+| C10.21 | request body | one chat message holding exactly program, path, signer, host, port, policy, about, and the four questions: no owner choices, arguments or pid |
 | C10.22 | request resent after a replaced gateway | never reported as a failure |
 | C10.23 | `timeout_seconds = 20` and `= 3` | caller waits 7 s; 3 s |
-| C10.25 | `format = "chat"` request | one chat-completions message with the same connection data and the four questions |
-| C10.28 | `format = "chat"` answer | the JSON object in the message gives the scores; a missing, out-of-range or non-JSON score, or an error status, fails only that request |
+| C10.25 | chat scoring guidance | the message defines telemetry by direction, names the collection-word/`sdk` pattern and score anchors, and asks for temperature 0; no host, vendor or case is named |
+| C10.28 | chat answer | the JSON object in the message gives the scores; a missing, out-of-range or non-JSON score, or an error status, fails only that request |
 | C10.29 | `fallback_model` set, first model answers 429, and both answer 429 | the question is sent once to the fallback model inside the same wait and answered there; when both fail, the failure is delivered after one try each |
 
 ## 11. Ledger and switch

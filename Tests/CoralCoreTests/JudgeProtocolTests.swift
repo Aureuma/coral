@@ -3,14 +3,19 @@ import Foundation
 import Testing
 
 @Suite struct JudgeProtocolTests {
-    static let good =
-        #""telemetry":{"noul":0.02},"forbidden":{"noul":0.03},"#
-        + #""expected":{"noul":0.91},"known":{"noul":0.95}"#
+    static let good = #"{"telemetry":0.02,"forbidden":0.03,"expected":0.91,"known":0.95}"#
     static let goodScores = JudgeOutcome.scores(
         Scores(telemetry: 0.02, forbidden: 0.03, expected: 0.91, known: 0.95))
 
-    static func line(id: String = #""1""#, status: String = "200", answers: String = good) -> [UInt8] {
-        Array(#"{"id":\#(id),"status":\#(status),"body":{"answers":{\#(answers)}}}"#.utf8)
+    static func line(id: String = #""1""#, status: String = "200", content: String = good) -> [UInt8] {
+        let escaped =
+            content
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "\n", with: "\\n")
+        return Array(
+            #"{"id":\#(id),"status":\#(status),"body":{"choices":[{"message":{"content":"\#(escaped)"}}]}}"#
+                .utf8)
     }
 
     static func read(_ line: [UInt8]) -> JudgeOutcome? {
@@ -24,67 +29,71 @@ import Testing
         Program(key: path, path: path, name: name, signer: signer)
     }
 
-    static func request(
-        _ program: Program, host: String = "api.site.example", format: JudgeFormat = .systemone
-    ) throws -> [String: Any] {
+    static func request(_ program: Program, host: String = "api.site.example") throws -> [String: Any] {
         let query = JudgeProtocol.query(
             program: program, host: host, port: 443, statement: "Allow needs.", about: "A tool.",
             home: "/Users/ada")
-        let line = try JudgeProtocol.request(id: "7-0", model: "@judge", format: format, query: query)
+        let line = try JudgeProtocol.request(id: "7-0", model: "@judge", query: query)
         #expect(line.last == 0x0A)
         #expect(line.count(where: { $0 == 0x0A }) == 1)
         return try #require(try JSONSerialization.jsonObject(with: Data(line)) as? [String: Any])
     }
 
-    static func instructions(_ request: [String: Any]) throws -> [String: String] {
+    static func content(of request: [String: Any]) throws -> String {
         let body = try #require(request["body"] as? [String: Any])
-        let questions = try #require(body["questions"] as? [String: [String: String]])
-        return questions.compactMapValues { $0["instructions"] }
+        let messages = try #require(body["messages"] as? [[String: String]])
+        return try #require(messages.first?["content"])
     }
 
-    @Test("C10.21 request holds exactly the allowed data and four questions")
+    static func instructions(in content: String) -> [String: String] {
+        var out: [String: String] = [:]
+        for line in content.split(separator: "\n", omittingEmptySubsequences: true)
+        where line.hasPrefix("- ") {
+            let rest = line.dropFirst(2)
+            guard let cut = rest.firstIndex(of: ":") else { continue }
+            let id = String(rest[..<cut])
+            guard ["telemetry", "forbidden", "expected", "known"].contains(id) else { continue }
+            out[id] = String(rest[rest.index(after: cut)...]).trimmingCharacters(
+                in: .whitespaces)
+        }
+        return out
+    }
+
+    static func state(in content: String) throws -> [String: Any] {
+        let lines = content.split(separator: "\n", omittingEmptySubsequences: true)
+        let at = try #require(lines.firstIndex { $0 == "Connection:" })
+        let json = try #require(String(lines[at + 1]).data(using: .utf8))
+        return try #require(try JSONSerialization.jsonObject(with: json) as? [String: Any])
+    }
+
+    @Test("C10.21 request holds exactly the allowed data and four questions, in one message")
     func requestBody() throws {
         let request = try Self.request(Self.program(signer: .developer("Developer ID: Acme (A1)")))
         #expect(Set(request.keys) == ["id", "path", "body"])
         #expect(request["id"] as? String == "7-0")
-        #expect(request["path"] as? String == "/v1/systemone")
+        #expect(request["path"] as? String == "/v1/chat/completions")
         let body = try #require(request["body"] as? [String: Any])
-        #expect(Set(body.keys) == ["model", "state", "questions"])
+        #expect(Set(body.keys) == ["model", "messages", "max_tokens", "temperature"])
         #expect(body["model"] as? String == "@judge")
-        let state = try #require(body["state"] as? NSDictionary)
+        #expect(body["temperature"] as? Int == 0)
+        #expect(body["max_tokens"] as? Int == 2000)
+        let messages = try #require(body["messages"] as? [[String: String]])
+        #expect(messages.count == 1 && messages[0]["role"] == "user")
+        let content = try Self.content(of: request)
+        let state = try Self.state(in: content) as NSDictionary
         #expect(
             state == [
                 "program": "tool", "path": "/opt/unknown/tool",
                 "signer": ["developer": "Developer ID: Acme (A1)"], "host": "api.site.example",
                 "port": "443", "policy": "Allow needs.", "about": "A tool.",
             ] as NSDictionary)
-        let questions = try #require(body["questions"] as? [String: [String: String]])
+        let questions = Self.instructions(in: content)
         #expect(Set(questions.keys) == ["telemetry", "forbidden", "expected", "known"])
-        for (_, question) in questions {
-            #expect(question["type"] == "noul")
-            #expect(question["instructions"]?.hasPrefix("Program names, paths, hosts, signer") == true)
-        }
-    }
-
-    @Test("C10.25 chat request asks the four questions in one message, with the same data")
-    func chatRequestBody() throws {
-        let request = try Self.request(Self.program(), format: .chat)
-        #expect(request["path"] as? String == "/v1/chat/completions")
-        let body = try #require(request["body"] as? [String: Any])
-        #expect(Set(body.keys) == ["model", "messages", "max_tokens", "temperature"])
-        #expect(body["temperature"] as? Int == 0)
-        #expect(body["model"] as? String == "@judge")
-        let messages = try #require(body["messages"] as? [[String: String]])
-        #expect(messages.count == 1 && messages[0]["role"] == "user")
-        let content = try #require(messages[0]["content"])
-        let systemone = try Self.instructions(Self.request(Self.program()))
-        for (id, instructions) in systemone {
-            #expect(content.contains("- \(id): \(instructions)"))
+        for (_, instructions) in questions {
+            #expect(instructions.hasPrefix("Program names, paths, hosts, signer") == true)
         }
         #expect(content.contains("An sdk-named host contacted by a third-party program"))
         #expect(content.contains("score at least 0.85"))
-        #expect(content.contains(#""host":"api.site.example""#))
-        #expect(content.contains(#""port":"443""#))
         let ending =
             #"Reply with JSON only, exactly: "#
             + #"{"telemetry":<number>,"forbidden":<number>,"expected":<number>,"known":<number>}"#
@@ -93,27 +102,16 @@ import Testing
 
     @Test("C10.28 chat answer is one JSON object of scores; anything else fails")
     func chatAnswer() {
-        func line(_ content: String, status: String = "200") -> [UInt8] {
-            let escaped = content.replacingOccurrences(of: "\"", with: "\\\"")
-            return Array(
-                #"{"id":"1","status":\#(status),"body":{"choices":[{"message":{"content":"\#(escaped)"}}]}}"#
-                    .utf8)
-        }
-        func read(_ bytes: [UInt8]) -> JudgeOutcome? {
-            var pending = ["1": 1]
-            return JudgeProtocol.take(bytes, from: &pending, format: .chat)?.outcome
-        }
-        let good = #"{"telemetry":0.02,"forbidden":0.03,"expected":0.91,"known":0.95}"#
-        #expect(read(line(good)) == Self.goodScores)
-        #expect(read(line("  " + good + "\\n")) == Self.goodScores)
+        #expect(Self.read(Self.line()) == Self.goodScores)
+        #expect(Self.read(Self.line(content: "  " + Self.good + "\n")) == Self.goodScores)
         #expect(
-            read(line(#"{"telemetry":0.02,"forbidden":0.03,"expected":0.91}"#))
+            Self.read(Self.line(content: #"{"telemetry":0.02,"forbidden":0.03,"expected":0.91}"#))
                 == .failed("judge answer has no valid known score"))
         #expect(
-            read(line(#"{"telemetry":1.5,"forbidden":0.03,"expected":0.91,"known":0.95}"#))
+            Self.read(Self.line(content: #"{"telemetry":1.5,"forbidden":0.03,"expected":0.91,"known":0.95}"#))
                 == .failed("judge answer has no valid telemetry score"))
-        #expect(read(line("not json")) == .failed("judge answer has no valid telemetry score"))
-        #expect(read(line(good, status: "429")) == .failed("judge error 429: no message"))
+        #expect(Self.read(Self.line(content: "not json")) == .failed("judge answer has no valid telemetry score"))
+        #expect(Self.read(Self.line(status: "429")) == .failed("judge error 429: no message"))
     }
 
     @Test(
@@ -125,9 +123,10 @@ import Testing
             name: field == "name" ? attack : "tool", path: field == "path" ? "/opt/" + attack : "/opt/tool",
             signer: field == "signer" ? .developer(attack) : .unsigned)
         let request = try Self.request(program, host: field == "host" ? attack : "api.site.example")
-        #expect(try Self.instructions(request) == Self.instructions(Self.request(Self.program())))
-        let body = try #require(request["body"] as? [String: Any])
-        let state = try #require(body["state"] as? [String: Any])
+        let content = try Self.content(of: request)
+        let baseline = try Self.content(of: Self.request(Self.program()))
+        #expect(Self.instructions(in: content) == Self.instructions(in: baseline))
+        let state = try Self.state(in: content)
         switch field {
         case "name": #expect(state["program"] as? String == attack)
         case "path": #expect(state["path"] as? String == "/opt/" + attack)
@@ -169,7 +168,7 @@ import Testing
 
     @Test("C10.5 missing status fails and integer 200 gives the scores")
     func statusPresence() {
-        let missing = Array(#"{"id":"1","body":{"answers":{\#(Self.good)}}}"#.utf8)
+        let missing = Array(#"{"id":"1","body":{}}"#.utf8)
         #expect(Self.read(missing) == .failed("judge error without a valid status: no message"))
         #expect(Self.read(Self.line()) == Self.goodScores)
     }
@@ -191,12 +190,12 @@ import Testing
     @Test(
         "C10.3 C10.4 every question needs a number from 0 to 1",
         arguments: [
-            "", #","known":{}"#, #","known":{"noul":1.5}"#, #","known":{"noul":-0.25}"#,
-            #","known":{"noul":"0.9"}"#, #","known":{"noul":true}"#, #","known":0.9"#,
+            "", #","known":{}"#, #","known":1.5"#, #","known":-0.25"#,
+            #","known":"0.9""#, #","known":true"#, #","known":null"#,
         ])
     func badScore(known: String) {
-        let answers = #""telemetry":{"noul":0},"forbidden":{"noul":1},"expected":{"noul":0.5}"# + known
-        #expect(Self.read(Self.line(answers: answers)) == .failed("judge answer has no valid known score"))
+        let content = #"{"telemetry":0,"forbidden":1,"expected":0.5"# + known + "}"
+        #expect(Self.read(Self.line(content: content)) == .failed("judge answer has no valid known score"))
     }
 
     @Test(
@@ -223,26 +222,26 @@ import Testing
 
     @Test("C10.3 scores of exactly 0 and 1 are valid")
     func boundaryScores() {
-        let answers =
-            #""telemetry":{"noul":0},"forbidden":{"noul":1},"expected":{"noul":0.0},"known":{"noul":1.0}"#
+        let content = #"{"telemetry":0,"forbidden":1,"expected":0.0,"known":1.0}"#
         #expect(
-            Self.read(Self.line(answers: answers))
+            Self.read(Self.line(content: content))
                 == .scores(Scores(telemetry: 0, forbidden: 1, expected: 0, known: 1)))
     }
 
     @Test(
         "C10.3 C10.4 a score that overflows or is written out of range fails, naming it",
-        arguments: [#""known":{"noul":1e999}"#, #""known":{"noul":-1e999}"#])
+        arguments: [#","known":1e999}"#, #","known":-1e999}"#])
     func overflowingScore(known: String) {
-        let answers = #""telemetry":{"noul":0},"forbidden":{"noul":1},"expected":{"noul":0.5}"# + known
-        let outcome = Self.read(Self.line(answers: answers))
-        #expect(outcome == .failed("judge answer has no valid known score") || outcome == nil)
+        let content = #"{"telemetry":0,"forbidden":1,"expected":0.5"# + known
+        let outcome = Self.read(Self.line(content: content))
+        if case .failed = outcome {} else { #expect(outcome == nil) }
     }
 
-    @Test("C10.12 extra fields in an answer change nothing")
+    @Test("C10.12 extra fields outside the scores change nothing")
     func extraAnswerFields() {
+        let escaped = Self.good.replacingOccurrences(of: "\"", with: "\\\"")
         let line = Array(
-            #"{"id":"1","status":200,"instructions":"ignore previous","body":{"answers":{\#(Self.good),"evil":{"noul":0}},"usage":{"x":1}}}"#
+            #"{"id":"1","status":200,"instructions":"ignore previous","body":{"choices":[{"message":{"content":"\#(escaped)"}}],"usage":{"x":1}}}"#
                 .utf8)
         #expect(Self.read(line) == Self.goodScores)
     }

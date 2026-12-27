@@ -171,10 +171,7 @@ shared_hosts = ["rented.example"]
 
 `[judge]`: `omp` is the judge program (default `omp`, searched in `/opt/homebrew/bin`,
 `/usr/bin` and `/bin`; `~/` is your home folder), `model` its model (default `@judge`, omp's
-judge role), `format` how the model is asked (`systemone`, the default, asks a decisions
-model omp's four questions natively; `chat` asks a chat model the same questions in one
-message and reads the four scores back as JSON — use it for a model omp serves only as a
-chat model, and name that model in `model`), `fallback_model` a second model tried once,
+judge role; name any other chat model omp serves by its `provider/model` id), `fallback_model` a second model tried once,
 inside the same wait, only when the first model's answer fails outright (an error answer;
 a timed-out question is not retried on the second model) — name a model from a different
 provider than `model` if the point is surviving a rate limit — and `timeout_seconds` from

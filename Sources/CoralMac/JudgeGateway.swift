@@ -74,7 +74,6 @@ public actor JudgeGateway: Judge {
 
     private let omp: String
     private let model: String
-    private let format: JudgeFormat
     private let fallbackModel: String?
     private let waitLimit: Duration
     private let idleLimit: Duration
@@ -101,7 +100,7 @@ public actor JudgeGateway: Judge {
     private var idleTask: Task<Void, Never>?
 
     public init(
-        omp: String, model: String = "@judge", format: JudgeFormat = .systemone,
+        omp: String, model: String = "@judge",
         fallbackModel: String? = nil,
         waitLimit: Duration = .seconds(7),
         idleLimit: Duration = .seconds(600), clock: any MonotonicClock = SystemMonotonicClock(),
@@ -109,7 +108,6 @@ public actor JudgeGateway: Judge {
     ) {
         self.omp = omp
         self.model = model
-        self.format = format
         self.fallbackModel = fallbackModel
         self.waitLimit = waitLimit
         self.idleLimit = idleLimit
@@ -122,7 +120,7 @@ public actor JudgeGateway: Judge {
         parentEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) {
         self.init(
-            omp: settings.omp, model: settings.model, format: settings.format,
+            omp: settings.omp, model: settings.model,
             fallbackModel: settings.fallbackModel,
             waitLimit: min(
                 max(.seconds(settings.timeoutSeconds), .seconds(1)), Self.maxConfiguredWait),
@@ -251,7 +249,7 @@ public actor JudgeGateway: Judge {
             let line: [UInt8]
             do {
                 line = try JudgeProtocol.request(
-                    id: id, model: entry.requestModel, format: format, query: entry.query)
+                    id: id, model: entry.requestModel, query: entry.query)
             } catch {
                 queued.removeFirst()
                 entry.timeoutTask?.cancel()
@@ -470,7 +468,7 @@ public actor JudgeGateway: Judge {
             touchActivity()
             startEnded()
         }
-        guard let (entry, outcome) = JudgeProtocol.take(line, from: &sent, format: format)
+        guard let (entry, outcome) = JudgeProtocol.take(line, from: &sent)
         else { return }
         // The first model failed (an error answer, never a timeout: a timed-out entry is
         // already resolved): try the fallback model once, inside the same deadline, or

@@ -18,7 +18,7 @@ import Testing
         allow_expected_min = 0.75
         allow_known_min = 0.90
         """,
-        extra: String = "", entries: String = "", judgeLines: String = ""
+        extra: String = "", entries: String = ""
     ) throws -> Policy {
         let text = """
             statement = "\(statement)"
@@ -27,7 +27,6 @@ import Testing
             [judge]
             omp = "/opt/tools/bin/omp"
             model = "@judge"
-            \(judgeLines)
             [cutoffs]
             \(cutoffs)
             \(entries)
@@ -363,7 +362,7 @@ import Testing
         }
     }
 
-    @Test("C7.19 the basis follows statement, model, format, cutoffs and on_undecided only")
+    @Test("C7.19 the basis follows statement, model, cutoffs and on_undecided only")
     func basisChanges() throws {
         let base = try Self.policy()
         let about = base.about(for: Self.developer(path: "/Applications/Acme.app/Contents/MacOS/Acme"))
@@ -377,9 +376,6 @@ import Testing
                     cutoffs: "block_telemetry = 0.90\nallow_known_min = 0.90", extra: ""),
                 about: about) != basis)
         #expect(Decide.basis(policy: base, about: "different about") != basis)
-        #expect(
-            Decide.basis(
-                policy: try Self.policy(judgeLines: "format = \"chat\""), about: about) != basis)
         // A fixed decision carries no scores and no basis.
         let fixed = try Self.policy(
             entries: """

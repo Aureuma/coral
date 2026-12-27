@@ -1,11 +1,5 @@
 import Foundation
 
-/// How Coral asks the judge through omp's gateway: `systemone` (the `/v1/systemone`
-/// decisions route) or `chat` (the `/v1/chat/completions` route, for chat models).
-public enum JudgeFormat: String, Hashable, Sendable {
-    case systemone, chat
-}
-
 /// The messages of `omp auth-gateway stdio`: one JSON object per line, ended by LF.
 public enum JudgeProtocol {
     /// Longer lines are discarded.
@@ -74,45 +68,27 @@ public enum JudgeProtocol {
         return String(path.unicodeScalars.dropFirst(excess))
     }
 
-    /// The request as one line, its LF included. `systemone` asks a decisions model the four
-    /// questions natively; `chat` asks a chat model the same questions in one message and
-    /// reads the four scores back as JSON, for models omp serves only as chat models.
-    public static func request(
-        id: String, model: String, format: JudgeFormat, query: JudgeQuery
-    ) throws -> [UInt8] {
+    /// The request as one line, its LF included: the four questions in one chat message to
+    /// omp's gateway, for whatever chat model `model` names (the default `@judge` is omp's
+    /// judge role, resolved by omp).
+    public static func request(id: String, model: String, query: JudgeQuery) throws -> [UInt8] {
         let state = State(
             program: query.program, path: query.path, signer: query.signer, host: query.host,
             port: String(query.port), policy: query.statement, about: query.about)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let encoded: [UInt8]
-        switch format {
-        case .systemone:
-            let request = Request(
-                id: id,
-                body: .init(
-                    model: model,
-                    state: state,
-                    questions: Dictionary(
-                        uniqueKeysWithValues: questions.map {
-                            ($0.id, .init(instructions: $0.instructions))
-                        })))
-            encoded = [UInt8](try encoder.encode(request))
-        case .chat:
-            let request = ChatRequest(
-                id: id,
-                body: .init(
-                    model: model,
-                    messages: [.init(role: "user", content: try chatPrompt(state, encoder: encoder))]))
-            encoded = [UInt8](try encoder.encode(request))
-        }
-        var line = encoded
+        let request = ChatRequest(
+            id: id,
+            body: .init(
+                model: model,
+                messages: [.init(role: "user", content: try chatPrompt(state, encoder: encoder))]))
+        var line = [UInt8](try encoder.encode(request))
         line.append(0x0A)
         return line
     }
 
-    /// The one chat message: the same connection data and questions as a systemone request,
-    /// in words, with the answer shape spelled out. Nothing from an alert is a question.
+    /// The one chat message: the connection data and the four questions in words, with the
+    /// answer shape spelled out. Nothing from an alert is a question.
     private static func chatPrompt(_ state: State, encoder: JSONEncoder) throws -> String {
         let stateJSON = String(decoding: try encoder.encode(state), as: UTF8.self)
         return untrustedPrefix + "\n"
@@ -145,21 +121,6 @@ public enum JudgeProtocol {
         var host, port, policy, about: String
     }
 
-    private struct Request: Encodable {
-        struct Body: Encodable {
-            var model: String
-            var state: State
-            var questions: [String: Asked]
-        }
-        struct Asked: Encodable {
-            var type = "noul"
-            var instructions: String
-        }
-        var id: String
-        var path = "/v1/systemone"
-        var body: Body
-    }
-
     private struct ChatRequest: Encodable {
         struct Body: Encodable {
             struct Message: Encodable {
@@ -186,15 +147,14 @@ public enum JudgeProtocol {
     /// The outcome one line carries for a request in `pending`, which is then removed: the first answer
     /// wins. nil for the banner, junk and ids that are not waiting.
     public static func take<Waiting>(
-        _ line: some Collection<UInt8>, from pending: inout [String: Waiting],
-        format: JudgeFormat = .systemone
+        _ line: some Collection<UInt8>, from pending: inout [String: Waiting]
     ) -> (waiting: Waiting, outcome: JudgeOutcome)? {
         guard line.count <= lineLimit,
             let object = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
             let id = object["id"].flatMap(identifier),
             let waiting = pending.removeValue(forKey: id)
         else { return nil }
-        return (waiting, outcome(of: object, format: format))
+        return (waiting, outcome(of: object))
     }
 
     private static func identifier(_ value: Any) -> String? {
@@ -213,7 +173,7 @@ public enum JudgeProtocol {
         CFGetTypeID(number) == CFBooleanGetTypeID()
     }
 
-    private static func outcome(of object: [String: Any], format: JudgeFormat) -> JudgeOutcome {
+    private static func outcome(of object: [String: Any]) -> JudgeOutcome {
         let body = object["body"] as? [String: Any]
         let status = integer(object["status"])
         guard status == 200 else {
@@ -225,21 +185,7 @@ public enum JudgeProtocol {
             return .failed(
                 "judge error \(shown): \(String(message.unicodeScalars.prefix(messageLimit)))")
         }
-        switch format {
-        case .systemone:
-            let answers = body?["answers"] as? [String: Any]
-            var values: [Double] = []
-            for question in questions {
-                guard let number = (answers?[question.id] as? [String: Any])?["noul"] as? NSNumber,
-                    !isBool(number), isScore(number.doubleValue)
-                else { return .failed("judge answer has no valid \(question.id) score") }
-                values.append(number.doubleValue)
-            }
-            return .scores(
-                Scores(telemetry: values[0], forbidden: values[1], expected: values[2], known: values[3]))
-        case .chat:
-            return chatOutcome(body: body)
-        }
+        return chatOutcome(body: body)
     }
 
     /// A chat answer: the message text must be one JSON object holding the four scores.

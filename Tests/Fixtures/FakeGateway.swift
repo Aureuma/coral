@@ -77,8 +77,6 @@ func writeLine(_ line: String) {
     FileHandle.standardOutput.write(Data((line + "\n").utf8))
 }
 
-var requestPath = ""
-
 func answerObject(
     id: String, telemetry: Double = 0.05, status: Any = 200, message: String? = nil,
     omitKnown: Bool = false
@@ -86,20 +84,11 @@ func answerObject(
     var body: [String: Any] = [:]
     if let message {
         body = ["error": ["message": message, "type": "not_found"]]
-    } else if requestPath == "/v1/chat/completions" {
+    } else {
         var scores = "{\"telemetry\":\(telemetry),\"forbidden\":0.06,\"expected\":0.91"
         if !omitKnown { scores += ",\"known\":0.95" }
         scores += "}"
         body = ["choices": [["message": ["role": "assistant", "content": scores]]]]
-    } else {
-        func entry(_ value: Double) -> [String: Any] { ["type": "noul", "noul": value] }
-        var answers: [String: Any] = [
-            "telemetry": entry(telemetry),
-            "forbidden": entry(0.06),
-            "expected": entry(0.91),
-        ]
-        if !omitKnown { answers["known"] = entry(0.95) }
-        body = ["answers": answers]
     }
     let object: [String: Any] = ["id": id, "status": status, "body": body]
     let data = try! JSONSerialization.data(withJSONObject: object)
@@ -181,10 +170,15 @@ while let raw = readLine(strippingNewline: false) {
     var model = ""
     if let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] {
         id = object["id"] as? String ?? "\(object["id"] ?? "")"
-        requestPath = object["path"] as? String ?? ""
         model = ((object["body"] as? [String: Any])?["model"] as? String) ?? ""
-        let state = (object["body"] as? [String: Any])?["state"] as? [String: Any]
-        host = state?["host"] as? String ?? ""
+        host = ((object["body"] as? [String: Any])?["state"] as? [String: Any])?["host"] as? String ?? ""
+        if host.isEmpty, let messages = ((object["body"] as? [String: Any])?["messages"] as? [[String: Any]]),
+            let content = messages.first?["content"] as? String,
+            let range = content.range(of: "\"host\":\"")
+        {
+            let rest = content[range.upperBound...]
+            host = String(rest.prefix { $0 != "\"" })
+        }
     }
     if currentMode() == "failAll" || (currentMode() == "failFirst" && model == "primary-model") {
         writeLine(answerObject(id: id, status: 429, message: "rate limited"))

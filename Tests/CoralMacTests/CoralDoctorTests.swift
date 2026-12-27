@@ -18,7 +18,7 @@ import Testing
 
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
     private static let judgePath = "/opt/example/bin/omp"
-    private static let modelHost = "generativelanguage.googleapis.com"
+    private static let modelHost = "api.anthropic.com"
 
     private struct StubLuLu: LuLuChecking {
         var value: LuLuState
@@ -244,6 +244,7 @@ import Testing
     @Test("rules that cannot be read are a problem, and the judge block check cannot pass either")
     func rulesUnreadable() async throws {
         let (scratch, judge) = try await allOkScratch()
+        try scratch.writePolicy("[judge]\nmodel = \"anthropic/claude-sonnet-5-6:low\"\n")
         let result = await run(
             scratch: scratch,
             sources: sources(
@@ -416,10 +417,9 @@ import Testing
         #expect(CoralDoctor.resolveProgram(binary.path, pathEnvironment: nil) == binary.path)
     }
 
-    @Test("the model host comes from @judge, a URL, or a dotted name; anything else is skipped")
+    @Test("the model host comes from an anthropic model, a URL, or a dotted name; anything else is skipped")
     func modelHosts() {
-        #expect(CoralDoctor.modelHost(of: "@judge")?.host == "generativelanguage.googleapis.com")
-        #expect(CoralDoctor.modelHost(of: "@judge")?.port == 443)
+        #expect(CoralDoctor.modelHost(of: "@judge") == nil)
         #expect(CoralDoctor.modelHost(of: "https://api.example.com:8443/v1")?.host == "api.example.com")
         #expect(CoralDoctor.modelHost(of: "https://api.example.com:8443/v1")?.port == 8443)
         #expect(CoralDoctor.modelHost(of: "https://api.example.com/v1")?.port == 443)
@@ -451,9 +451,9 @@ import Testing
         #expect(blocked(rule(path: "/opt/example/bin")))  // its folder
         #expect(blocked(rule(path: "/opt/example/bin/*")))  // folder/*
         #expect(blocked(rule(path: "/elsewhere/bin/omp")))  // same key
-        #expect(blocked(rule(host: "*.googleapis.com")))
-        #expect(blocked(rule(host: "generativelanguage.googleapis.com")))
-        #expect(blocked(rule(host: "^generativelanguage\\.googleapis\\.com$")))
+        #expect(blocked(rule(host: "*.anthropic.com")))
+        #expect(blocked(rule(host: "api.anthropic.com")))
+        #expect(blocked(rule(host: "^api\\.anthropic\\.com$")))
         #expect(blocked(rule(path: "/unrelated/omp", key: "other", name: "omp")))  // file name
         #expect(
             CoralDoctor.blockingRule(
@@ -478,6 +478,7 @@ import Testing
     @Test("a blocking rule for the judge is a doctor problem naming it")
     func judgeBlockProblem() async throws {
         let (scratch, judge) = try await allOkScratch()
+        try scratch.writePolicy("[judge]\nmodel = \"anthropic/claude-sonnet-5-6:low\"\n")
         let blocking = rule(host: "*")
         let result = await run(
             scratch: scratch,

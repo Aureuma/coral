@@ -23,7 +23,6 @@ public struct Cutoffs: Hashable, Sendable {
 public struct JudgeSettings: Hashable, Sendable {
     public var omp = "omp"
     public var model = "@judge"
-    public var format: JudgeFormat = .systemone
     /// A second model tried once when the first fails (never for a dropped request),
     /// inside the same wait. Nil is no fallback.
     public var fallbackModel: String?
@@ -199,11 +198,9 @@ private func judgeSettings(_ table: inout StrictTable, home: String) throws -> J
     judge.omp = try table.string("omp") ?? judge.omp
     judge.model = try table.string("model") ?? judge.model
     if let word = try table.string("format") {
-        guard let format = JudgeFormat(rawValue: word) else {
-            throw PolicyError(
-                "judge.format must be \"systemone\" or \"chat\", not \"\(word)\"")
-        }
-        judge.format = format
+        throw PolicyError(
+            "judge.format = \"\(word)\" is not supported any more: chat is the only judge "
+            + "format; delete the format line")
     }
     if let word = try table.string("fallback_model") {
         guard !trimmed(word).isEmpty else {
