@@ -9,6 +9,7 @@ documentation comments give the exact meaning.
 |---|---|
 | `CoralCore` | values, pure functions, the protocols and the state machine `AlertBook` |
 | `CoralMac` | everything that touches macOS: windows, signatures, database, judge process, files |
+| `CoralUI` | the Coral window: launch route, typed clients and screens over `CoralMac` operations |
 | `coral` | the commands and the listener |
 | `CoralTestSupport` | a fake for every protocol and a fake clock |
 

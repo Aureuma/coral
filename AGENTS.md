@@ -46,13 +46,14 @@ permissions, the background job or real alerts. Those need the live cases in
 |---|---|
 | `Sources/CoralCore/` | Pure logic: value types and pure functions. No accessibility, Security or database handle |
 | `Sources/CoralMac/` | Everything that touches macOS |
+| `Sources/CoralUI/` | The Coral window: launch route, typed clients, Overview (`docs/spec-ui.md`) |
 | `Sources/coral/` | Commands and the listener, one binary |
 | `Sources/CoralTestSupport/` | Fakes for the protocols in CoralCore |
-| `Tests/CoralCoreTests/`, `Tests/CoralMacTests/` | Tests |
+| `Tests/CoralCoreTests/`, `Tests/CoralMacTests/`, `Tests/CoralUITests/` | Tests |
 | `Tests/Fixtures/` | Invented fixtures: policy files, LuLu rules, gateway |
 | `Tools/Release.swift` | Version audit, source archive and release checks |
 | `SKILL.md` | How an agent operates an installed Coral |
-| `docs/` | `setup.md`, `how-it-works.md`, `policy.md` (the owner's guide; its `toml` examples are tested), `architecture.md`, `spec-core.md`, `spec-live.md`, `test-cases-core.md`, `test-cases-live.md`, `RELEASING.md`, `releases/` |
+| `docs/` | `setup.md`, `how-it-works.md`, `policy.md` (the owner's guide; its `toml` examples are tested), `architecture.md`, `spec-core.md`, `spec-live.md`, `spec-ui.md`, `test-cases-core.md`, `test-cases-live.md`, `RELEASING.md`, `releases/` |
 | `policy/example.toml` | Commented starter policy with neutral, made-up programs; the same text as `StarterPolicy.swift` |
 | `Package.swift`, `Package.resolved`, `.swift-format`, `.github/workflows/` | Package, pins, format, CI and release |
 
