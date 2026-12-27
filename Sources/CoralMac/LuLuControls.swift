@@ -286,17 +286,23 @@ extension LuLuWindows {
                 throw TreeWalkError.unreadable("too many elements in the window")
             }
             if depth > Self.maxDepth { throw TreeWalkError.unreadable("window is too deep") }
-            let role = try node.role().mapError(Self.treeError).get()
+            let role: String
+            switch node.role() {
+            case .success(let value): role = value
+            case .failure(.invalidElement): throw TreeWalkError.invalid
+            case .failure: role = ""
+            }
             if depth == 0, role != "AXWindow" {
                 throw TreeWalkError.unreadable("the window does not have the window role")
             }
-            let title = try Self.treeAttribute(node, "AXTitle", "AXDescription")
+            var title = try Self.treeTitle(node)
             if depth == 0 { windowTitle = title ?? "" }
-            let value = try node.string("AXValue").mapError(Self.treeError).get()
-            let placeholder = try node.string("AXPlaceholderValue").mapError(Self.treeError).get()
-            let enabled = try node.bool("AXEnabled").mapError(Self.treeError).get() ?? true
-            let selected = try node.bool("AXSelected").mapError(Self.treeError).get() ?? false
-            var focused = try node.bool("AXFocused").mapError(Self.treeError).get() ?? false
+            let value = try Self.treeString(node, "AXValue")
+            if title == nil, role == "AXButton" || role == "AXRadioButton" { title = value }
+            let placeholder = try Self.treeString(node, "AXPlaceholderValue")
+            let enabled = try Self.treeBool(node, "AXEnabled") ?? true
+            let selected = try Self.treeBool(node, "AXSelected") ?? false
+            var focused = try Self.treeBool(node, "AXFocused") ?? false
             if !focused, let focusedElement, node.matches(focusedElement) { focused = true }
             infos.append(
                 ControlTree.Info(
@@ -308,7 +314,7 @@ extension LuLuWindows {
                         role: role, title: title, value: value, placeholder: placeholder,
                         enabled: enabled, selected: selected, focused: focused))
             }
-            let children = try node.children().mapError(Self.treeError).get()
+            let children = try Self.treeChildren(node)
             if children.count > Self.maxChildren {
                 throw TreeWalkError.unreadable("too many elements in the window")
             }
@@ -334,20 +340,40 @@ extension LuLuWindows {
         return .value(ControlTree(infos: infos, reading: reading))
     }
 
-    static func treeError(_ failure: AXFailure) -> TreeWalkError {
-        switch failure {
-        case .invalidElement: .invalid
-        case .permissionDenied: .unreadable("no permission for LuLu")
-        case .failed(let reason): .unreadable(reason)
+    // A denied copy (such as -25200) reads as a missing attribute, never as a failed tree:
+    // the parser refuses what it cannot establish, and a roleless element is ignored there.
+    // Only a gone element is fatal, as the Rust reader read missing values the same way.
+    static func treeString(
+        _ node: any AXNode, _ attribute: String
+    ) throws(TreeWalkError) -> String? {
+        switch node.string(attribute) {
+        case .success(let value): return value
+        case .failure(.invalidElement): throw TreeWalkError.invalid
+        case .failure: return nil
         }
     }
 
-    static func treeAttribute(
-        _ node: any AXNode, _ name: String, _ fallback: String
-    ) throws -> String? {
-        let value = try node.string(name).mapError(treeError).get()
-        if value != nil { return value }
-        return try node.string(fallback).mapError(treeError).get()
+    static func treeBool(
+        _ node: any AXNode, _ attribute: String
+    ) throws(TreeWalkError) -> Bool? {
+        switch node.bool(attribute) {
+        case .success(let value): return value
+        case .failure(.invalidElement): throw TreeWalkError.invalid
+        case .failure: return nil
+        }
+    }
+
+    static func treeTitle(_ node: any AXNode) throws(TreeWalkError) -> String? {
+        if let title = try treeString(node, "AXTitle") { return title }
+        return try treeString(node, "AXDescription")
+    }
+
+    static func treeChildren(_ node: any AXNode) throws(TreeWalkError) -> [any AXNode] {
+        switch node.children() {
+        case .success(let kids): return kids
+        case .failure(.invalidElement): throw TreeWalkError.invalid
+        case .failure: return []
+        }
     }
 
     func focusedInfo(_ tree: ControlTree) -> ControlTree.Info? {

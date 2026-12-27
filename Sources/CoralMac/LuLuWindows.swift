@@ -207,17 +207,23 @@ public final class LuLuWindows: WindowDriver {
             visited += 1
             if visited > Self.maxElements { throw WalkError.unreadable("too many elements in the window") }
             if depth > Self.maxDepth { throw WalkError.unreadable("window is too deep") }
-            let role = try node.role().mapError(Self.walkError).get()
+            let role: String
+            switch node.role() {
+            case .success(let value): role = value
+            case .failure(.invalidElement): throw WalkError.invalid
+            case .failure: role = ""
+            }
             if depth == 0, role != "AXWindow" {
                 throw WalkError.unreadable("the window does not have the window role")
             }
-            let title = try Self.attribute(node, "AXTitle", "AXDescription")
+            var title = try Self.titleAttribute(node)
             if depth == 0 { windowTitle = title ?? "" }
-            let value = try node.string("AXValue").mapError(Self.walkError).get()
-            let placeholder = try node.string("AXPlaceholderValue").mapError(Self.walkError).get()
-            let enabled = try node.bool("AXEnabled").mapError(Self.walkError).get() ?? true
-            let selected = try node.bool("AXSelected").mapError(Self.walkError).get() ?? false
-            var focused = try node.bool("AXFocused").mapError(Self.walkError).get() ?? false
+            let value = try Self.stringAttribute(node, "AXValue")
+            if title == nil, role == "AXButton" || role == "AXRadioButton" { title = value }
+            let placeholder = try Self.stringAttribute(node, "AXPlaceholderValue")
+            let enabled = try Self.boolAttribute(node, "AXEnabled") ?? true
+            let selected = try Self.boolAttribute(node, "AXSelected") ?? false
+            var focused = try Self.boolAttribute(node, "AXFocused") ?? false
             if !focused, let focusedElement, node.matches(focusedElement) {
                 focused = true
             }
@@ -227,7 +233,7 @@ public final class LuLuWindows: WindowDriver {
                         role: role, title: title, value: value, placeholder: placeholder,
                         enabled: enabled, selected: selected, focused: focused))
             }
-            let children = try node.children().mapError(Self.walkError).get()
+            let children = try Self.childNodes(node)
             if children.count > Self.maxChildren {
                 throw WalkError.unreadable("too many elements in the window")
             }
@@ -275,20 +281,40 @@ public final class LuLuWindows: WindowDriver {
         }
     }
 
-    private static func walkError(_ failure: AXFailure) -> WalkError {
-        switch failure {
-        case .invalidElement: .invalid
-        case .permissionDenied: .unreadable("no permission for LuLu")
-        case .failed(let reason): .unreadable(reason)
+    // A denied copy (such as -25200) reads as a missing attribute, never as a failed window:
+    // the parser refuses what it cannot establish, and a roleless element is ignored there.
+    // Only a gone element is fatal, as it prunes the bound token in `read`.
+    private static func stringAttribute(
+        _ node: any AXNode, _ attribute: String
+    ) throws(WalkError) -> String? {
+        switch node.string(attribute) {
+        case .success(let value): return value
+        case .failure(.invalidElement): throw WalkError.invalid
+        case .failure: return nil
         }
     }
 
-    private static func attribute(
-        _ node: any AXNode, _ name: String, _ fallback: String
-    ) throws -> String? {
-        let value = try node.string(name).mapError(walkError).get()
-        if value != nil { return value }
-        return try node.string(fallback).mapError(walkError).get()
+    private static func boolAttribute(
+        _ node: any AXNode, _ attribute: String
+    ) throws(WalkError) -> Bool? {
+        switch node.bool(attribute) {
+        case .success(let value): return value
+        case .failure(.invalidElement): throw WalkError.invalid
+        case .failure: return nil
+        }
+    }
+
+    private static func titleAttribute(_ node: any AXNode) throws(WalkError) -> String? {
+        if let title = try stringAttribute(node, "AXTitle") { return title }
+        return try stringAttribute(node, "AXDescription")
+    }
+
+    private static func childNodes(_ node: any AXNode) throws(WalkError) -> [any AXNode] {
+        switch node.children() {
+        case .success(let kids): return kids
+        case .failure(.invalidElement): throw WalkError.invalid
+        case .failure: return []
+        }
     }
 }
 

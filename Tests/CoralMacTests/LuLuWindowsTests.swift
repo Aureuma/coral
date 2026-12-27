@@ -19,6 +19,7 @@ import Testing
         var kids: [any AXNode] = []
         var listedWindows: [any AXNode] = []
         var focusedValue: (any AXNode)?
+        var childrenFailure: AXFailure?
         var onRead: (() -> Void)?
         var readCount = 0
         var childrenCount = 0
@@ -54,6 +55,7 @@ import Testing
 
         func children() -> Result<[any AXNode], AXFailure> {
             childrenCount += 1
+            if let childrenFailure { return .failure(childrenFailure) }
             return .success(kids)
         }
 
@@ -475,6 +477,51 @@ import Testing
             return
         }
         message.failures["AXValue"] = .permissionDenied
+        #expect(isUnreadable(driver.read(list.windows[0])))
+    }
+
+    @Test("Denied deep copies read as missing and the buttons are still found")
+    func deniedDeepCopiesTolerated() {
+        let tree = alertTree()
+        let denied: AXFailure = .failed("accessibility error -25200")
+        // The window and every descendant lose the attributes the walk can do without,
+        // the way LuLu elements answer -25200 on the deep walk while listing still works.
+        let all = [tree.root] + tree.root.kids.compactMap { $0 as? FakeNode }
+        for node in all {
+            node.failures["AXDescription"] = denied
+            node.failures["AXSelected"] = denied
+            node.failures["AXFocused"] = .permissionDenied
+        }
+        tree.root.failures["AXValue"] = denied
+        tree.root.failures["AXPlaceholderValue"] = denied
+        tree.root.failures["AXEnabled"] = denied
+        // A leaf whose role and children are denied reads as roleless and is ignored.
+        let checkbox = all.first { $0.roleValue == "AXCheckBox" }
+        checkbox?.roleFailure = denied
+        checkbox?.childrenFailure = denied
+        let (driver, _, _) = makeDriver([tree.root])
+        guard let list = listed(driver),
+            let snapshot = fullSnapshot(driver.read(list.windows[0]))
+        else {
+            Issue.record("a window with denied deep copies was not read")
+            return
+        }
+        #expect(snapshot.pid == 4242)
+        #expect(snapshot.path == "/opt/tools/tool")
+        #expect(snapshot.endpoint.shown == "example.com")
+    }
+
+    @Test("A genuinely absent button is unreadable, denied copies or not")
+    func absentButtonUnreadable() {
+        let tree = alertTree()
+        tree.root.kids = tree.root.kids.filter { node in
+            (node as? FakeNode)?.fields["AXTitle"] != "Allow"
+        }
+        let (driver, _, _) = makeDriver([tree.root])
+        guard let list = listed(driver) else {
+            Issue.record("no list")
+            return
+        }
         #expect(isUnreadable(driver.read(list.windows[0])))
     }
 
