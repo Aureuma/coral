@@ -126,7 +126,7 @@ public actor Listener {
     private var policyStore: PolicyStore
     private var judge: any Judge
     private var judgeShutdown: @Sendable () async -> Void
-    private var judgeSettingsKey: (String, String, Int)
+    private var judgeSettingsKey: JudgeSettings
 
     private var book = AlertBook()
     private var loopTask: Task<Void, Never>?
@@ -190,7 +190,7 @@ public actor Listener {
         rules: any RulesSource,
         judge: any Judge,
         judgeShutdown: @escaping @Sendable () async -> Void,
-        judgeSettingsKey: (String, String, Int),
+        judgeSettingsKey: JudgeSettings,
         makeJudge: @escaping @Sendable (JudgeSettings) -> (any Judge, @Sendable () async -> Void),
         resolver: any NameResolver,
         ledger: sending any LedgerStore,
@@ -264,7 +264,7 @@ public actor Listener {
             home: home, statusURL: paths.status, windows: LuLuWindows(clock: clock),
             verifier: SystemProgramVerifier(), rules: LuLuRulesFile(), judge: gateway,
             judgeShutdown: { await gateway.shutdown() },
-            judgeSettingsKey: settings.map(Self.judgeKey(of:)) ?? ("omp", "@judge", 20),
+            judgeSettingsKey: settings ?? JudgeSettings(),
             makeJudge: { newSettings in
                 let next = JudgeGateway(settings: newSettings, clock: clock)
                 return (next, { await next.shutdown() })
@@ -527,12 +527,12 @@ public actor Listener {
         } catch {
             policyStore.fail("\(error)")
         }
-        if let acting = policyStore.actingPolicy, Self.judgeKey(of: acting.judge) != judgeSettingsKey {
+        if let acting = policyStore.actingPolicy, acting.judge != judgeSettingsKey {
             let previous = judgeShutdown
             let (next, shutdown) = makeJudge(acting.judge)
             judge = next
             judgeShutdown = shutdown
-            judgeSettingsKey = Self.judgeKey(of: acting.judge)
+            judgeSettingsKey = acting.judge
             await previous()
         }
         let status = policyStore.status
@@ -943,10 +943,6 @@ public actor Listener {
     private func writeDiag(_ line: String) {
         let stamped = "\(DisplayText.time(wall.now)) \(DisplayText.clean(line, limit: 500))"
         try? diagnostics.append(Data(stamped.utf8))
-    }
-
-    private static func judgeKey(of settings: JudgeSettings) -> (String, String, Int) {
-        (settings.omp, settings.model, settings.timeoutSeconds)
     }
 
     private func wallSeconds(since instant: Instant) -> Int {

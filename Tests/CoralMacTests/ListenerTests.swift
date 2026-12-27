@@ -212,7 +212,7 @@ import Testing
             }
         }
 
-        static func policyText(blockSite: Bool = false) -> String {
+        static func policyText(blockSite: Bool = false, fallback: Bool = false) -> String {
             let entry =
                 blockSite
                 ? """
@@ -234,7 +234,7 @@ import Testing
                 [judge]
                 omp = "/opt/tools/bin/omp"
                 model = "@judge"
-                timeout_seconds = 20
+                \(fallback ? "fallback_model = \"c/d\"\n                " : "")timeout_seconds = 20
 
                 [cutoffs]
                 block_telemetry = 0.80
@@ -257,7 +257,11 @@ import Testing
                 home: "/Users/ada", statusURL: paths.status, windows: windows,
                 verifier: verifier, rules: rules, judge: judge,
                 judgeShutdown: { shutdowns.update { $0 += 1 } },
-                judgeSettingsKey: ("/opt/tools/bin/omp", "@judge", 20),
+                judgeSettingsKey: {
+                    var settings = JudgeSettings()
+                    settings.omp = "/opt/tools/bin/omp"
+                    return settings
+                }(),
                 makeJudge: { _ in (judge, { shutdowns.update { $0 += 1 } }) },
                 resolver: resolver, ledger: ledger, journal: journal,
                 notifier: notifier,
@@ -883,6 +887,21 @@ import Testing
         await h.stepUntil({ h.logLines().contains { $0.verdict == .block } }, seconds: 300)
         #expect(h.logLines().contains { $0.verdict == .block })
         #expect(!h.logLines().contains { $0.verdict == .allow })
+        await h.stop(listener, run)
+    }
+
+    @Test("F1: a policy edit that only adds fallback_model restarts the judge once")
+    func judgeRestartOnFallbackChange() async throws {
+        let h = Harness()
+        let listener = h.makeListener()
+        let run = h.start(listener)
+        await h.park()
+        #expect(h.shutdowns.value == 0)
+        h.policyBox.update { $0 = Data(Harness.policyText(fallback: true).utf8) }
+        await h.step(seconds: 2)
+        #expect(h.shutdowns.value == 1)
+        await h.step(seconds: 2)
+        #expect(h.shutdowns.value == 1)
         await h.stop(listener, run)
     }
 
