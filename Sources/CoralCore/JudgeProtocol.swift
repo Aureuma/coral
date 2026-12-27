@@ -168,7 +168,7 @@ public enum JudgeProtocol {
             }
             var model: String
             var messages: [Message]
-            var maxTokens = 200
+            var maxTokens = 2000
             var temperature = 0
 
             enum CodingKeys: String, CodingKey {
