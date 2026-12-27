@@ -151,9 +151,12 @@ public struct OverviewView: View {
     private func factsCard(_ presentation: OverviewPresentation) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(presentation.facts) { fact in
-                LabeledContent(fact.label) {
+                HStack(alignment: .top, spacing: 12) {
+                    Text(fact.label)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 140, alignment: .leading)
                     Text(fact.value)
-                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
                 }
             }

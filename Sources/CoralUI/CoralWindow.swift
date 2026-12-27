@@ -18,11 +18,15 @@ public struct CoralWindow: View {
             }
             .listStyle(.sidebar)
             .controlSize(.small)
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
+            .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 260)
         } detail: {
             detail
-                .navigationTitle(store.section.title)
                 .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        Text(store.section.title)
+                            .font(.headline)
+                            .accessibilityLabel(store.section.title)
+                    }
                     ToolbarItem(placement: .navigation) {
                         Button {
                             columnVisibility = columnVisibility == .all ? .detailOnly : .all
