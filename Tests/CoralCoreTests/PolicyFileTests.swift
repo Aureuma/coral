@@ -104,7 +104,6 @@ private let broken: [(String, String)] = [
         #expect(try load("[judge]\ntimeout_seconds = 300").judge.timeoutSeconds == 300)
     }
 
-
     @Test func judgeFallbackModelLoads() throws {  // C1.3
         let policy = try load("[judge]\nmodel = \"a/b\"\nfallback_model = \"c/d\"")
         #expect(policy.judge.fallbackModel == "c/d")
