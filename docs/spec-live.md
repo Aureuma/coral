@@ -303,7 +303,7 @@ A record says "allow" or "block" only for a press Coral made and confirmed.
 
 **Records** `listen-log.jsonl`, one JSON object per line with typed fields, rotated at 5 MB with one old file: `ts, time, version, verdict (allow|block|left|closed|unconfirmed|confirmation_mismatch|closed_before_answered|notice), source (policy|owner|judge|fallback|program_ended|listener), reason, program, name, host, ip, port, pid, rule_uuid, saved_rule_uuid, ledger_id, duration, expires, scores, timings {total_ms, verify_ms, decide_ms, judge_ms, press_ms}`. `saved_rule_uuid` is the LuLu rule that confirmed a press; `rule_uuid` is that rule only if the press caused it without a decision of yours, so it is absent when an identical rule was already there. Optional fields may be absent. All text from alerts is cleaned before display.
 
-The ledger records an Allow before the press (not applied) and marks it applied, with the saved rule id, after confirmation. Unsure answers are recorded as `ask`.
+The ledger records an answer (Allow or Block) before the press (not applied) and marks it applied, with the saved rule id, after confirmation. Unsure answers are recorded as `ask`.
 
 Notifications are listed in `spec-core.md` §7.
 

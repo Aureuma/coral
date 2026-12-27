@@ -184,6 +184,27 @@ private func mode(_ path: String) throws -> Int {
         #expect(throws: LedgerError.self) { try ledger.markApplied(99, savedRuleID: nil) }
     }
 
+    @Test("A confirmed block lands one applied entry with its saved rule")
+    func confirmedBlockApplied() throws {
+        let scratch = try Scratch()
+        let ledger = try scratch.open()
+        var blockRule = rule()
+        blockRule.action = .block
+        let id = try ledger.record(blockRule, decision(.block, .policy), at: start)
+        #expect(try ledger.entry(id)?.applied == false)
+        #expect(try ledger.history(id).map(\.applied) == [false])
+        try ledger.markApplied(id, savedRuleID: "saved-block")
+        let entry = try #require(try ledger.entry(id))
+        #expect(entry.applied == true)
+        #expect(entry.rule.uuid == "saved-block")
+        #expect(entry.rule.action == .block)
+        #expect(entry.decision.verdict == .block)
+        #expect(entry.decision.source == .policy)
+        #expect(try ledger.history(id).map(\.applied) == [false, true])
+        #expect(try ledger.history(id).map(\.decision.verdict) == [.block, .block])
+        #expect(try ledger.entries(verdict: .block, limit: 10).map(\.id) == [id])
+    }
+
     @Test("C11.8: newest decision first, filtered and limited")
     func list() throws {
         let scratch = try Scratch()

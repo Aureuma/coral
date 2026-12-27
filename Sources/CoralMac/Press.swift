@@ -66,7 +66,7 @@ private enum FinalOutcome {
 ///
 /// Step 2 (closed details) stays with the listener: it answers the book's `openDetails` effect through
 /// the window driver. Press never opens details; a collapsed reading anywhere below aborts the press.
-/// An `Allow` (only an Allow) is recorded in the ledger before the press, not applied, and the book's
+/// An answer (Allow or Block) is recorded in the ledger before the press, not applied, and the book's
 /// record effect marks it applied after confirmation. The intent is left in the journal after a press
 /// that happened; the book retires it only after its record or stop is stored (see `retireIntent`).
 public final class Press {
@@ -279,8 +279,8 @@ public final class Press {
             return abortReport(&context, .unavailable("LuLu's rules are unreadable: \(error)"))
         }
 
-        // 8. Journal, then press. An Allow is recorded first, not applied: no press is claimed by it.
-        if context.action == .allow, case .answer(let decision, _) = order.purpose {
+        // 8. Journal, then press. The answer is recorded first, not applied: no press is claimed by it.
+        if case .answer(let decision, _) = order.purpose {
             do {
                 context.ledgerID = try ledger.record(
                     Self.ledgerRule(

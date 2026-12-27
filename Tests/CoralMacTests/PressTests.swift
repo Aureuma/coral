@@ -402,16 +402,31 @@ private struct PressBox: @unchecked Sendable {
         #expect(!h.changes.contains(.selectRemoteEndpoint(snapshot.id.window)))
     }
 
-    @Test("A blocked alert records no ledger entry and is confirmed by its rule")
-    func blockedConfirmed() async {
+    @Test("A blocked alert is scoped, recorded not applied, pressed and confirmed by its new rule")
+    func blockedConfirmed() async throws {
         let h = Harness()
         let snapshot = h.ready()
         h.windows.afterPress = { [weak h] in h?.showSavedRule(h!.savedRule(action: .block)) }
         let report = await h.press.press(h.block(snapshot))
         #expect(report.result == .confirmed(savedRuleID: "saved-1"))
-        #expect(report.ledgerID == nil)
-        #expect(h.ledgerFake.state.value.entries.isEmpty)
+        #expect(report.operation == "op-1")
+        #expect(report.ledgerID != nil)
         #expect(h.presses == [.press(.block, snapshot.id.window)])
+        #expect(h.changes.contains(.selectRemoteEndpoint(snapshot.id.window)))
+        let entry = try h.ledgerFake.entry(report.ledgerID!)
+        #expect(entry != nil)
+        if let entry {
+            #expect(entry.decision.verdict == .block)
+            #expect(entry.decision.source == .policy)
+            #expect(entry.rule.action == .block)
+            #expect(entry.rule.host == "example.com")
+            #expect(entry.rule.port == "443")
+            #expect(entry.rule.path == PressTests.programPath)
+            #expect(entry.applied == false)
+        }
+        #expect(try h.ledgerFake.history(report.ledgerID!).map(\.decision.verdict) == [.block])
+        #expect(try h.ledgerFake.history(report.ledgerID!).map(\.applied) == [false])
+        #expect(h.journalState.intent?.operation == "op-1", "the intent stays until its record is stored")
     }
 
     @Test("P12: a press that errors still confirms when the rule was saved")

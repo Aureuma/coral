@@ -360,7 +360,7 @@ Operations:
 - list by verdict and limit: `decided DESC, id DESC`. History by id ascending.
 - remove the owner decision (`undo`, §8.6).
 
-An Allow is recorded before the press with `applied` 0 and marked applied only after confirmation. `applied` 0 means no press is claimed. A ledger that cannot be read or written (read-only, damaged, newer) never leads to a press, neither Allow nor Block.
+An answer (Allow or Block) is recorded before the press with `applied` 0 and marked applied only after confirmation. `applied` 0 means no press is claimed. A ledger that cannot be read or written (read-only, damaged, newer) never leads to a press, neither Allow nor Block.
 
 **Switch.** The setting `acting` (`"1"` on, `"0"` off) in `settings`. Missing means off. A database with the old setting `paused` set means off; `listen on` removes that setting. A new installation is off. There is no pause.
 
