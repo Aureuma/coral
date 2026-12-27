@@ -120,8 +120,24 @@ public enum JudgeProtocol {
             + "Connection:\n" + stateJSON + "\n"
             + "Questions:\n"
             + questions.map { "- \($0.id): \($0.instructions)" }.joined(separator: "\n") + "\n"
+            + scoringGuidance + "\n"
             + #"Reply with JSON only, exactly: {"telemetry":<number>,"forbidden":<number>,"expected":<number>,"known":<number>}"#
     }
+
+    /// How a chat model should place its scores. The questions were written for a decisions
+    /// model that classifies hosts natively; a chat model needs the telemetry definition, the
+    /// collection-word naming pattern and the score anchors spelled out, or it hedges every
+    /// SDK endpoint toward the middle. No host, vendor or case is named here.
+    private static let scoringGuidance = """
+        Scoring guidance:
+        - telemetry includes collection endpoints run by analytics, measurement, advertising, crash-reporting or product-optimisation vendors or their SDKs: hosts that receive usage, event, error, device or impression data from programs that embed the vendor's SDK or pixels. That counts even when the vendor also sells other services, and even when you cannot confirm exactly what data this program sends.
+        - Direction matters: a host that mainly receives data uploaded by programs is a collection endpoint. A host that mainly serves downloads, updates, registries, documentation or content to the program is not telemetry, whoever runs it.
+        - A subdomain literally named sdk on a vendor's domain, contacted by a program that is not the vendor's own product, is commonly that vendor's endpoint for kits embedded in other programs; embedded kits phone home with usage, licensing, diagnostic and crash data. Software distribution normally uses download, release, update or CDN names instead, so do not reclassify an sdk endpoint as a download or registry host merely because the vendor also publishes software.
+        - Host-name parts such as sdk, metrics, events, analytics, telemetry, track, collect, ingest, beacon, pixel, rum, crash or error, for a vendor that sells such collection, point to a collection endpoint. Subdomains for downloads, releases, updates or CDNs do not.
+        - Definition for the telemetry question: a host is mainly used for telemetry when programs report data to it. An sdk-named host contacted by a third-party program exists for the vendor's kit embedded in that program, and embedded kits report usage, diagnostic, licensing and crash data to it; registry, download, update and configuration distribution use other names. So when the sdk pattern applies (host name has a collection word, contacting program is not the vendor's own product), decide telemetry yes and score at least 0.85; do not average the two possible purposes into a middle score, and do not treat the endpoint as a registry merely because the vendor also publishes software.
+        - Anchors: score telemetry 0.75 or higher when the host's main purpose is such collection; 0.25 or lower when it mainly serves content, software or an API the program directly uses; use the middle only when the purpose is genuinely mixed or unknown and no naming pattern above decides it. The pattern exception is a connection that is clearly a software download or update by a package manager, updater or browser.
+        For every question, first decide yes or no from the host's main purpose, then give the probability that your yes-or-no answer is right.
+        """
 
     private struct State: Encodable {
         var program, path: String
@@ -153,11 +169,13 @@ public enum JudgeProtocol {
             var model: String
             var messages: [Message]
             var maxTokens = 200
+            var temperature = 0
 
             enum CodingKeys: String, CodingKey {
                 case model
                 case messages
                 case maxTokens = "max_tokens"
+                case temperature
             }
         }
         var id: String

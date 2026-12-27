@@ -71,7 +71,8 @@ import Testing
         let request = try Self.request(Self.program(), format: .chat)
         #expect(request["path"] as? String == "/v1/chat/completions")
         let body = try #require(request["body"] as? [String: Any])
-        #expect(Set(body.keys) == ["model", "messages", "max_tokens"])
+        #expect(Set(body.keys) == ["model", "messages", "max_tokens", "temperature"])
+        #expect(body["temperature"] as? Int == 0)
         #expect(body["model"] as? String == "@judge")
         let messages = try #require(body["messages"] as? [[String: String]])
         #expect(messages.count == 1 && messages[0]["role"] == "user")
@@ -80,6 +81,8 @@ import Testing
         for (id, instructions) in systemone {
             #expect(content.contains("- \(id): \(instructions)"))
         }
+        #expect(content.contains("An sdk-named host contacted by a third-party program"))
+        #expect(content.contains("score at least 0.85"))
         #expect(content.contains(#""host":"api.site.example""#))
         #expect(content.contains(#""port":"443""#))
         let ending =
