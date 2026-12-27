@@ -115,12 +115,16 @@ import Testing
         #expect(
             Self.read(
                 Self.line(
-                    content: #"{"telemetry":0.02,"forbidden":0.03,"expected":0.91,"known":0.95,"known":0.1}"#))
+                    content:
+                        #"{"telemetry":0.02,"forbidden":0.03,"expected":0.91,"known":0.95,"#
+                        + #""known":0.1}"#))
                 == .failed("judge answer has no valid known score"))
         #expect(
             Self.read(
                 Self.line(
-                    content: #"{"telemetry":0.02,"telemetry":0.9,"forbidden":0.03,"expected":0.91,"known":0.95}"#))
+                    content:
+                        #"{"telemetry":0.02,"#
+                        + #"telemetry":0.9,"forbidden":0.03,"expected":0.91,"known":0.95}"#))
                 == .failed("judge answer has no valid telemetry score"))
         #expect(
             Self.read(
