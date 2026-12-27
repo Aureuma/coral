@@ -199,6 +199,17 @@ public enum JudgeProtocol {
             text.flatMap {
                 try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
             }
+        // Exactly the four keys, each once: JSONSerialization alone would silently
+        // keep the last duplicate and ignore anything unknown.
+        guard let keys = text.flatMap(topLevelKeys(of:)) else {
+            return .failed("judge answer has no valid \(questions[0].id) score")
+        }
+        for question in questions where keys.filter({ $0 == question.id }).count > 1 {
+            return .failed("judge answer has no valid \(question.id) score")
+        }
+        for key in keys where !questions.contains(where: { $0.id == key }) {
+            return .failed("judge answer has unknown score \"\(key)\"")
+        }
         var values: [Double] = []
         for question in questions {
             guard let number = answers?[question.id] as? NSNumber,
@@ -208,6 +219,49 @@ public enum JudgeProtocol {
         }
         return .scores(
             Scores(telemetry: values[0], forbidden: values[1], expected: values[2], known: values[3]))
+    }
+
+    /// The keys of the top-level object in `text`, in order; nil when a key string
+    /// cannot be read. Strings inside values are skipped by depth and escapes.
+    private static func topLevelKeys(of text: String) -> [String]? {
+        let chars = Array(text)
+        var keys: [String] = []
+        var depth = 0
+        var index = 0
+        while index < chars.count {
+            let char = chars[index]
+            if char == "\"" {
+                var end = index + 1
+                var token = "\""
+                while end < chars.count {
+                    token.append(chars[end])
+                    if chars[end] == "\\", end + 1 < chars.count {
+                        token.append(chars[end + 1])
+                        end += 2
+                        continue
+                    }
+                    if chars[end] == "\"" { break }
+                    end += 1
+                }
+                if depth == 1 {
+                    var colon = end + 1
+                    while colon < chars.count, chars[colon].isWhitespace { colon += 1 }
+                    if colon < chars.count, chars[colon] == ":" {
+                        guard
+                            let decoded = try? JSONSerialization.jsonObject(
+                                with: Data(token.utf8), options: [.allowFragments]) as? String
+                        else { return nil }
+                        keys.append(decoded)
+                    }
+                }
+                index = end + 1
+                continue
+            }
+            if char == "{" || char == "[" { depth += 1 }
+            if char == "}" || char == "]" { depth -= 1 }
+            index += 1
+        }
+        return keys
     }
 
     /// Finite and from 0 to 1.
