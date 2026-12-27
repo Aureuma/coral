@@ -482,6 +482,36 @@ private func fixtureRules() -> LuLuRulesFile {
         #expect(elapsed < .milliseconds(650))
     }
 
+    /// Counts how many calls overlap, holding each for 500 ms.
+    private final class CountingJudge: Judge, @unchecked Sendable {
+        let active = Locked(0)
+        let peak = Locked(0)
+        func prepare() async {}
+        func judge(_ queries: [JudgeQuery]) async -> [JudgeOutcome] {
+            active.update { $0 += 1 }
+            peak.update { $0 = max($0, active.value) }
+            try? await Task.sleep(for: .milliseconds(500))
+            active.update { $0 -= 1 }
+            return queries.map { _ in .scores(good) }
+        }
+    }
+
+    @Test("judge --file never runs more than 8 cases at a time")
+    func judgeFileAtMostEightAtOnce() async throws {
+        let counting = CountingJudge()
+        let cases = (0..<12).map {
+            JudgeCommandCase(
+                label: "c\($0)", path: "/opt/example/tool", host: "h\($0).example", port: 443,
+                signer: "unsigned")
+        }
+        let output = try await JudgeCommand.run(
+            cases: cases, policy: try policy(), judge: counting, json: true, now: start,
+            home: "/home/tester")
+        #expect(output.lines.count == 12)
+        #expect(output.lines[11].contains("\"label\":\"c11\""))
+        #expect(counting.peak.value == 8)
+    }
+
     // MARK: - rules list
 
     @Test("C13.17 C14.12 rules list is byte-identical to the fixtures, filtered included")

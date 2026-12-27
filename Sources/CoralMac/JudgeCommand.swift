@@ -44,21 +44,35 @@ public enum JudgeCommand {
             judgeProgram: Decide.JudgeProgram(
                 path: judgeProgramPath(policy.judge.omp, environment: environment)),
             home: home, now: now)
-        // Cases run side by side, as alerts do in the listener (the gateway bounds how
-        // many are sent at once and how long the rest queue); lines stay in file order.
+        // Cases run side by side, as alerts do in the listener, at most 8 at a time
+        // (the gateway likewise bounds how many are sent at once and how long the rest
+        // queue); lines stay in file order.
         let results = try await withThrowingTaskGroup(
             of: (Int, Subject, Result).self
         ) { group in
-            for (index, commandCase) in cases.enumerated() {
+            var iterator = cases.enumerated().makeIterator()
+            func launch(_ entry: (offset: Int, element: JudgeCommandCase)) {
                 group.addTask {
-                    let subject = await subject(for: commandCase, verifier: verifier)
+                    let subject = await subject(for: entry.element, verifier: verifier)
                     let result = try await one(
-                        commandCase, subject: subject, context: context, judge: judge)
-                    return (index, subject, result)
+                        entry.element, subject: subject, context: context, judge: judge)
+                    return (entry.offset, subject, result)
                 }
             }
+            var inFlight = 0
+            while inFlight < 8, let next = iterator.next() {
+                launch(next)
+                inFlight += 1
+            }
             var collected: [(Int, Subject, Result)] = []
-            for try await entry in group { collected.append(entry) }
+            while let entry = try await group.next() {
+                collected.append(entry)
+                inFlight -= 1
+                if let next = iterator.next() {
+                    launch(next)
+                    inFlight += 1
+                }
+            }
             return collected.sorted { $0.0 < $1.0 }
         }
         for (index, subject, result) in results {
