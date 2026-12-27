@@ -48,7 +48,11 @@ extension RealAXNode: AXControlNode {
         case .success: return .success(())
         case .apiDisabled: return .failure(.permissionDenied)
         case .invalidUIElement: return .failure(.invalidElement)
-        case let error: return .failure(.failed("accessibility error \(error.rawValue)"))
+        case let error:
+            // -25200 did not match .apiDisabled in practice (2026-12-27 live evidence).
+            return error.rawValue == -25200
+                ? .failure(.permissionDenied)
+                : .failure(.failed("accessibility error \(error.rawValue)"))
         }
     }
 
@@ -103,7 +107,11 @@ extension RealAXNode: AXControlNode {
         case .success: return .success(())
         case .apiDisabled: return .failure(.permissionDenied)
         case .invalidUIElement: return .failure(.invalidElement)
-        case let error: return .failure(.failed("accessibility error \(error.rawValue)"))
+        case let error:
+            // -25200 did not match .apiDisabled in practice (2026-12-27 live evidence).
+            return error.rawValue == -25200
+                ? .failure(.permissionDenied)
+                : .failure(.failed("accessibility error \(error.rawValue)"))
         }
     }
 }

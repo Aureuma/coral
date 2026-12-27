@@ -484,7 +484,12 @@ final class RealAXNode: AXNode {
         case .apiDisabled: return .failure(.permissionDenied)
         case .invalidUIElement: return .failure(.invalidElement)
         case .attributeUnsupported, .noValue: return .success(nil)
-        default: return .failure(.failed("accessibility error \(error.rawValue)"))
+        // -25200 (kAXErrorAPIDisabled) did not match the enum case above in practice
+        // (2026-12-27 live evidence), so check the raw value explicitly.
+        default:
+            return error.rawValue == -25200
+                ? .failure(.permissionDenied)
+                : .failure(.failed("accessibility error \(error.rawValue)"))
         }
     }
 
