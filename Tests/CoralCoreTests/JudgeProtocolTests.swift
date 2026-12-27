@@ -110,7 +110,9 @@ import Testing
         #expect(
             Self.read(Self.line(content: #"{"telemetry":1.5,"forbidden":0.03,"expected":0.91,"known":0.95}"#))
                 == .failed("judge answer has no valid telemetry score"))
-        #expect(Self.read(Self.line(content: "not json")) == .failed("judge answer has no valid telemetry score"))
+        #expect(
+            Self.read(Self.line(content: "not json"))
+                == .failed("judge answer has no valid telemetry score"))
         #expect(Self.read(Self.line(status: "429")) == .failed("judge error 429: no message"))
         #expect(
             Self.read(
