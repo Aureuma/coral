@@ -151,6 +151,7 @@ import Testing
         private static func shown(_ duration: RuleDuration) -> ShownDuration {
             switch duration {
             case .always: return .always
+            case .processLifetime: return .processLifetime
             case .once: return .once
             case .hours(let hours): return .expires(hours: hours, minutes: 0)
             }
@@ -321,7 +322,7 @@ import Testing
             let created = Int(clock.date.timeIntervalSince1970)
             let expiration: Int? =
                 switch duration {
-                case .always, .once: nil
+                case .always, .processLifetime, .once: nil
                 case .hours(let hours): created + hours * 3600
                 }
             return LuLuRule(
@@ -330,7 +331,9 @@ import Testing
                 host: snapshot.endpoint.shown, port: String(snapshot.endpoint.port),
                 action: action, kind: 3, matchType: .exact, disabled: false,
                 created: created, scope: 1,
-                expiration: expiration, pid: nil, temporary: duration != .always)
+                expiration: expiration,
+                pid: duration == .processLifetime ? Int(snapshot.pid) : nil,
+                temporary: duration != .always)
         }
 
         var presses: [FakeWindowDriver.Change] {

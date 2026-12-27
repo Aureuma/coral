@@ -134,6 +134,7 @@ public enum AlertParser {
             case ("AXButton", "Block"): found.insert(.block)
             case ("AXPopUpButton", _): found.insert(.scope)
             case ("AXRadioButton", "Always"): found.insert(.always)
+            case ("AXRadioButton", "Process lifetime"): found.insert(.processLifetime)
             case ("AXRadioButton", "Once"): found.insert(.once)
             case ("AXRadioButton", "Expires in:"): found.insert(.expires)
             default: break

@@ -69,16 +69,18 @@ public enum RuleComparison: Hashable, Sendable {
         }
         if rule.port != String(endpoint.port) { return "port" }
         if rule.scope != 1 { return "scope" }
-        if rule.pid != nil || !lasts(rule, intent) { return "duration" }
+        if !lasts(rule, intent) { return "duration" }
         return nil
     }
 
     private static func lasts(_ rule: LuLuRule, _ intent: PressIntent) -> Bool {
         switch intent.duration {
         case .always:
-            return !rule.temporary && rule.expiration == nil
+            return rule.pid == nil && !rule.temporary && rule.expiration == nil
+        case .processLifetime:
+            return rule.pid != nil && rule.temporary && rule.expiration == nil
         case .hours(let hours):
-            guard let expiration = rule.expiration else { return false }
+            guard rule.pid == nil, let expiration = rule.expiration else { return false }
             let ahead = Double(expiration) - intent.time.timeIntervalSince1970
             return abs(ahead - Double(hours) * 3600) <= expiryTolerance && ahead <= longestExpiry
         case .once:

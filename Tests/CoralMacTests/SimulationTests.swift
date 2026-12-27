@@ -422,7 +422,9 @@ private final class SimDriver: WindowDriver, @unchecked Sendable {
             if state.controlsStuck.contains(window.number) {
                 return .refused("sim duration stays refused")
             }
-            if state.controlsDisabled.contains(window.number), duration != .once {
+            if state.controlsDisabled.contains(window.number), duration != .once,
+                duration != .processLifetime
+            {
                 return .refused("the control is disabled")
             }
             state.durations[window.number] = duration
@@ -535,14 +537,15 @@ private final class SimDriver: WindowDriver, @unchecked Sendable {
         let created = Int(clock.date.timeIntervalSince1970)
         let expiration: Int? =
             switch duration {
-            case .always, .once: nil
+            case .always, .processLifetime, .once: nil
             case .hours(let hours): created + hours * 3600
             }
         let rule = LuLuRule(
             uuid: "sim-saved-\(next)", key: program.key, path: program.path, name: program.name,
             signer: program.signer, host: host ?? snapshot.endpoint.shown,
             port: String(snapshot.endpoint.port), action: action, kind: 3, matchType: .exact,
-            disabled: false, created: created, scope: 1, expiration: expiration, pid: nil,
+            disabled: false, created: created, scope: 1, expiration: expiration,
+            pid: duration == .processLifetime ? Int(snapshot.pid) : nil,
             temporary: duration != .always)
         rules.append(rule)
         return rule.uuid
@@ -551,6 +554,7 @@ private final class SimDriver: WindowDriver, @unchecked Sendable {
     private static func shown(_ duration: RuleDuration) -> ShownDuration {
         switch duration {
         case .always: return .always
+        case .processLifetime: return .processLifetime
         case .once: return .once
         case .hours(let hours): return .expires(hours: hours, minutes: 0)
         }
@@ -559,7 +563,8 @@ private final class SimDriver: WindowDriver, @unchecked Sendable {
     private static func duration(of shown: ShownDuration) -> RuleDuration {
         switch shown {
         case .always: return .always
-        case .once, .processLifetime: return .once
+        case .processLifetime: return .processLifetime
+        case .once: return .once
         case .expires(let hours, _): return .hours(hours ?? 0)
         }
     }
@@ -1730,6 +1735,7 @@ private final class SimRun: @unchecked Sendable {
             line.ledgerID = completed.ledgerID
             switch completed.duration {
             case .always: line.duration = "always"
+            case .processLifetime: line.duration = "process lifetime"
             case .once: line.duration = "once"
             case .hours(let hours): line.duration = "expires in \(hours) hours"
             }

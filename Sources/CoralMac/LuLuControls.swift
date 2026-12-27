@@ -673,6 +673,7 @@ extension LuLuWindows {
     func shownDuration(_ duration: RuleDuration) -> ShownDuration {
         switch duration {
         case .always: .always
+        case .processLifetime: .processLifetime
         case .once: .once
         case .hours(let hours): .expires(hours: hours, minutes: 0)
         }
@@ -681,6 +682,7 @@ extension LuLuWindows {
     func durationTitle(_ duration: RuleDuration) -> String {
         switch duration {
         case .always: "Always"
+        case .processLifetime: "Process lifetime"
         case .once: "Once"
         case .hours: "Expires in:"
         }

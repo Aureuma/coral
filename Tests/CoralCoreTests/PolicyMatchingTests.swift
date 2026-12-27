@@ -174,7 +174,7 @@ private let orderCases: [(String, String, String, UInt16, Verdict?, RuleDuration
     ("C4.1", partner, "2001:db8::1", 443, nil, .always),
     ("C4.3", partner, "a.example", 443, .allow, .always),
     ("C4.4", partner, "partner.example", 443, .block, .always),
-    ("C4.5", general + allow("programs = [\"/opt/p\"]"), "198.51.100.200", 443, .allow, .hours(23)),
+    ("C4.5", general + allow("programs = [\"/opt/p\"]"), "198.51.100.200", 443, .allow, .processLifetime),
     ("C4.6", general + allow("programs = [\"/opt/p\"]"), "a.example", 443, .allow, .always),
     ("C4.7", ephemeral, "a.example", 52000, .allow, .hours(23)),
     ("C4.7", ephemeral, "a.example", 443, nil, .always),
@@ -212,6 +212,7 @@ private struct Fixture: Decodable, Sendable, CustomTestStringConvertible {
         var source: Source?
         var reason, about, dropped: String?
         var expiresHours: Int?
+        var processLifetime: Bool?
         var decidedWithoutJudge, loadRefused: Bool?
 
         enum CodingKeys: String, CodingKey {
@@ -219,6 +220,7 @@ private struct Fixture: Decodable, Sendable, CustomTestStringConvertible {
             case fixedVerdict = "fixed_verdict"
             case source, reason, about, dropped
             case expiresHours = "expires_hours"
+            case processLifetime = "process_lifetime"
             case decidedWithoutJudge = "decided_without_judge"
             case loadRefused = "load_refused"
         }
@@ -450,12 +452,13 @@ private func fixturePolicy(_ name: String, undecided: String? = nil) throws -> P
     }
 
     @Test(arguments: [
-        (nil as Int?, 23), (1_000_000 + 3601, 2), (1_000_000 + 1, 1), (1_000_000 + 90_000, 23),
-        (999_999, 23),
+        (nil as Int?, RuleDuration.processLifetime), (1_000_000 + 3601, .hours(2)),
+        (1_000_000 + 1, .hours(1)), (1_000_000 + 90_000, .hours(23)),
+        (999_999, RuleDuration.processLifetime),
     ])
-    func ownerAllowOfAnAddressLastsWhatIsLeft(expiration: Int?, hours: Int) throws {
+    func ownerAllowOfAnAddressLastsWhatIsLeft(expiration: Int?, expected: RuleDuration) throws {
         let owner = [choice(.allow, "192.0.2.1", expiration: expiration)]
-        #expect(try match(policy(""), "192.0.2.1", owner: owner)?.decision.duration == .hours(hours))
+        #expect(try match(policy(""), "192.0.2.1", owner: owner)?.decision.duration == expected)
     }
 
     @Test(arguments: [
@@ -478,10 +481,10 @@ private func fixturePolicy(_ name: String, undecided: String? = nil) throws -> P
         #expect(found?.decision.verdict == expected && found?.byName == byName)
     }
 
-    @Test func hostlessAllowReachedByNameStillLastsADayAtMost() throws {
+    @Test func hostlessAllowReachedByNameLastsTheProcessLifetime() throws {
         let text = partner
         let found = try match(policy(text), "192.0.2.1", program: program, name: "n.example")
-        #expect(found?.decision.duration == .hours(23))
+        #expect(found?.decision.duration == .processLifetime)
     }
 
     @Test func aboutText() throws {  // C6.1 to C6.5
@@ -534,7 +537,10 @@ private func fixturePolicy(_ name: String, undecided: String? = nil) throws -> P
         #expect(found?.decision.verdict == fixture.expect.verdict)
         #expect(found?.decision.source == fixture.expect.source)
         #expect(found?.decision.reason == fixture.expect.reason)
-        #expect(found?.decision.duration == fixture.expect.expiresHours.map(RuleDuration.hours) ?? .always)
+        #expect(
+            found?.decision.duration
+                == fixture.expect.expiresHours.map(RuleDuration.hours)
+                ?? (fixture.expect.processLifetime == true ? .processLifetime : .always))
     }
 
     @Test(arguments: fixtures("policy-new-decisions.json"))
@@ -546,7 +552,9 @@ private func fixturePolicy(_ name: String, undecided: String? = nil) throws -> P
         #expect(found?.decision.reason == fixture.expect.reason)
         if found != nil {
             #expect(
-                found?.decision.duration == fixture.expect.expiresHours.map(RuleDuration.hours) ?? .always)
+                found?.decision.duration
+                    == fixture.expect.expiresHours.map(RuleDuration.hours)
+                    ?? (fixture.expect.processLifetime == true ? .processLifetime : .always))
         }
     }
 }

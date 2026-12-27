@@ -28,7 +28,7 @@ public enum JudgeCommand {
     public static func notes(for policy: Policy) -> [String] {
         guard policy.onUndecided == .allowAll else { return [] }
         return [
-            "warning: on_undecided = \"allow_all\" allows for 23 hours, even when unsure "
+            "warning: on_undecided = \"allow_all\" allows for the process lifetime, even when unsure "
                 + "(unknown and unsigned programs get through)"
         ]
     }
@@ -300,6 +300,7 @@ public enum JudgeCommand {
         guard decision.verdict != .leave else { return "none" }
         return switch decision.duration {
         case .always: "Always"
+        case .processLifetime: "Process lifetime"
         case .hours(let hours): "Expires in \(hours) hours"
         case .once: "Once"
         }
