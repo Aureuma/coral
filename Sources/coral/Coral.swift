@@ -3,7 +3,6 @@ import CoralCore
 import CoralMac
 import Foundation
 
-@main
 struct Coral: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "coral",
