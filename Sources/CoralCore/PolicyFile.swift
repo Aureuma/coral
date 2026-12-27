@@ -200,7 +200,7 @@ private func judgeSettings(_ table: inout StrictTable, home: String) throws -> J
     if let word = try table.string("format") {
         throw PolicyError(
             "judge.format = \"\(word)\" is not supported any more: chat is the only judge "
-            + "format; delete the format line")
+                + "format; delete the format line")
     }
     if let word = try table.string("fallback_model") {
         guard !trimmed(word).isEmpty else {
