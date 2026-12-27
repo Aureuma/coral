@@ -399,7 +399,7 @@ public enum CoralStatus {
         }
         switch report.permission {
         case .granted:
-            return "permission: granted for LuLu only"
+            return "permission: granted for LuLu only, Accessibility on"
         case .missing:
             if let since = report.permissionLostSince {
                 return "permission: missing since \(timeText(since))"

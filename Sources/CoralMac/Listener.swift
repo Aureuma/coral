@@ -905,8 +905,9 @@ public actor Listener {
 
     private func refreshStatus() {
         statusState.ts = Int(wall.now.timeIntervalSince1970)
+        let classic = press.windows.isClassicPermitted()
         statusState.permission =
-            book.permissionMissing ? .missing : everListed ? .granted : .unknown
+            book.permissionMissing || !classic ? .missing : everListed ? .granted : .unknown
         if let lastReportedPermission, statusState.permission != lastReportedPermission {
             switch (lastReportedPermission, statusState.permission) {
             case (.granted, .missing):

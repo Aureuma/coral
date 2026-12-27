@@ -54,7 +54,8 @@ struct ListenOff: ParsableCommand {
 }
 
 /// `coral listen check`: read-only dump of the open LuLu windows. Never prompts, opens details
-/// or presses, and exits 0 in every case.
+/// or presses, and exits 0 in every case. From a terminal it relays to the app, so the
+/// permission it reports is the app's, not the terminal's.
 struct ListenCheck: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "check",
@@ -63,8 +64,25 @@ struct ListenCheck: AsyncParsableCommand {
     @Option(name: .customLong("data-dir"), help: "Accepted for uniformity; check reads no data folder.")
     var dataDir: String?
 
+    @Option(name: .customLong("reply-to"), help: .hidden)
+    var replyTo: String?
+
     func run() async throws {
-        _ = try CoralCommandSupport.homeURL()
+        let home = try CoralCommandSupport.homeURL()
+        guard CoralMac.AppRelay.runsHere(replyTo: replyTo) else {
+            let relay = CoralMac.AppRelay.installed(home: home)
+            let lines: [String]
+            do {
+                lines = try await relay.ask(["listen", "check"], timeout: .seconds(30))
+            } catch {
+                lines = [
+                    "the Coral app is not running, so listen check cannot tell here",
+                    "run coral install and coral listen on, then run coral listen check again",
+                ]
+            }
+            try CoralCommandSupport.emit(CoralMac.CommandOutput(lines: lines))
+            return
+        }
         let verifier = SystemProgramVerifier()
         let output = await CoralMac.ListenCommand.check(
             windows: LuLuWindows(clock: SystemMonotonicClock()),

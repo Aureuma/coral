@@ -466,7 +466,9 @@ public enum CoralDoctor {
         }
         switch status.permission {
         case .granted:
-            return DoctorCheck(name: name, message: "permission for LuLu only is granted")
+            return DoctorCheck(
+                name: name,
+                message: "permission for LuLu only is granted, and Coral is on under Accessibility")
         case .missing:
             let message =
                 status.permissionLostSince.map {
@@ -474,11 +476,13 @@ public enum CoralDoctor {
                 } ?? "permission for LuLu is not granted yet"
             return DoctorCheck(
                 name: name, message: message,
-                fix: "run coral permission and allow Coral for LuLu only")
+                fix: "run coral permission and turn Coral on Generally under System & App "
+                    + "Protection Override")
         case .unknown:
             return DoctorCheck(
                 name: name, message: "permission for LuLu is unknown",
-                fix: "run coral permission and allow Coral for LuLu only")
+                fix: "run coral permission and turn Coral on Generally under System & App "
+                    + "Protection Override")
         }
     }
 

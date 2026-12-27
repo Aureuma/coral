@@ -489,6 +489,30 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
         #expect(windows.state.value.changes.isEmpty)
     }
 
+    @Test("C14.24: check with LuLu-only granted but Accessibility off dumps nothing")
+    func checkClassicDenied() async {
+        let clock = FakeClock()
+        let windows = FakeWindowDriver(clock: clock)
+        windows.state.update {
+            $0.permitted = true
+            $0.classicPermitted = false
+            $0.windows = [.full(snapshot())]
+        }
+        let verifier = FakeProgramVerifier(clock: clock)
+
+        let output = await ListenCommand.check(
+            windows: windows, verifier: verifier, luluVerified: { _ in true })
+
+        let text = output.lines.joined(separator: "\n")
+        #expect(output.failures.isEmpty)
+        #expect(text.contains("permission for LuLu: granted"))
+        #expect(text.contains("Accessibility: off"))
+        #expect(text.contains("not readable until Coral is on under Accessibility"))
+        #expect(!text.contains("window 1: full"))
+        #expect(output.lines.last == "check changed nothing in the window")
+        #expect(windows.state.value.changes.isEmpty)
+    }
+
     @Test("permission in the app prompts once for LuLu and says whether it is granted")
     func permissionGrantedAndNot() throws {
         let clock = FakeClock()

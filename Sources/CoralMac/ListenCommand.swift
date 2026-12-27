@@ -209,9 +209,16 @@ public enum ListenCommand {
     ) async -> CommandOutput {
         var lines: [String] = []
         let permitted = windows.isPermitted()
+        let classic = windows.isClassicPermitted()
         lines.append("permission for LuLu: \(permitted ? "granted" : "not granted")")
+        lines.append("Accessibility: \(classic ? "on" : "off")")
         if !permitted {
             lines.append("LuLu windows: no permission for LuLu")
+            lines.append("check changed nothing in the window")
+            return CommandOutput(lines: lines)
+        }
+        if !classic {
+            lines.append("LuLu windows: not readable until Coral is on under Accessibility")
             lines.append("check changed nothing in the window")
             return CommandOutput(lines: lines)
         }
