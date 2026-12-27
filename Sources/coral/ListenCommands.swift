@@ -78,7 +78,7 @@ struct ListenCheck: AsyncParsableCommand {
 struct Permission: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "permission",
-        abstract: "Ask for access to LuLu only, the smallest grant macOS offers.")
+        abstract: "Ask for the access Coral needs under System & App Protection Override.")
 
     @Option(name: .customLong("reply-to"), help: .hidden)
     var replyTo: String?

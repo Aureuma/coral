@@ -78,6 +78,8 @@ import Testing
             return permitted
         }
 
+        func isClassicPermitted() -> Bool { permitted }
+
         func luluIdentity() -> ProcessIdentity? {
             identity
         }

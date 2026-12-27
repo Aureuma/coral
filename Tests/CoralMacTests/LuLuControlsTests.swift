@@ -93,6 +93,8 @@ import Testing
 
         func isPermitted(prompt: Bool) -> Bool { permitted }
 
+        func isClassicPermitted() -> Bool { permitted }
+
         func luluIdentity() -> ProcessIdentity? { LuLuControlsTests.lulu }
 
         func application(pid: Int32) -> (any AXNode)? { pid == LuLuControlsTests.lulu.pid ? app : nil }

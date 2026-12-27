@@ -3,6 +3,9 @@ import Foundation
 /// LuLu's alert windows. Used by one listener only; no element leaves it. Calls block.
 public protocol WindowDriver {
     func isPermitted() -> Bool
+    /// Classic Accessibility trust for this process, which real reads need.
+    /// The per-app check above does not prove it on macOS 27.3.
+    func isClassicPermitted() -> Bool
     /// Asks macOS for access to LuLu only. Only for the `permission` command.
     func requestPermission()
     /// Verifies LuLu before listing. A window keeps its token while it exists.
@@ -23,6 +26,11 @@ public protocol WindowDriver {
     func press(
         _ action: RuleAction, in window: WindowToken, unless refusal: () -> String?
     ) -> PressAttempt
+}
+
+extension WindowDriver {
+    /// Fakes that only model the per-app check keep answering with it.
+    public func isClassicPermitted() -> Bool { isPermitted() }
 }
 
 /// Who is asking.

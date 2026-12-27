@@ -116,7 +116,9 @@ private final class FakeLauncher: AppLaunching, Sendable {
     @Test("C14.49: permission that is missing opens the settings page and says what to click")
     func permissionMissing() async throws {
         let folder = try TemporaryFolder()
-        let launcher = FakeLauncher(lines: [PermissionCommand.line(granted: false)])
+        let launcher = FakeLauncher(lines: [
+            PermissionCommand.line(granted: false), PermissionCommand.classicLine(granted: false),
+        ])
 
         let output = try await PermissionCommand.fromTerminal(
             relay: try relay(folder, launcher), home: folder.url, perAppSupported: true)
@@ -124,19 +126,44 @@ private final class FakeLauncher: AppLaunching, Sendable {
         #expect(
             output.lines == [
                 "LuLu access: not granted yet.",
+                "Accessibility: off.",
                 "In System Settings > Privacy & Security > System & App Protection Override:",
-                "  1. Turn on Coral. If it is not listed, click + and choose ~/Applications/Coral.app.",
-                "  2. Click Choose Apps and select only LuLu.",
-                "  3. Choose At Any Time, then Done.",
+                "  1. Add Coral with + and choose ~/Applications/Coral.app if it is not listed, then turn Coral on Generally.",
+                "     Do not limit Coral to LuLu only: on macOS 27.3 that breaks deep alert reading.",
+                "  2. Choose At Any Time, then Done.",
+                "The Accessibility pane on macOS 27.3 has no Add button and lists only designated apps;",
+                "Coral is not added there. It is turned on under System & App Protection Override above.",
             ])
         #expect(launcher.state.value.started == [["permission"]])
+        #expect(launcher.state.value.opened == [PermissionCommand.settings])
+    }
+
+    @Test("C14.49: LuLu-only granted but Accessibility off says Coral is not added in the Accessibility pane")
+    func permissionClassicMissing() async throws {
+        let folder = try TemporaryFolder()
+        let launcher = FakeLauncher(lines: [
+            PermissionCommand.line(granted: true), PermissionCommand.classicLine(granted: false),
+        ])
+
+        let output = try await PermissionCommand.fromTerminal(
+            relay: try relay(folder, launcher), home: folder.url, perAppSupported: true)
+
+        #expect(
+            output.lines == [
+                "LuLu access: granted.",
+                "Accessibility: off.",
+                "The Accessibility pane on macOS 27.3 has no Add button and lists only designated apps;",
+                "Coral is not added there. It is turned on under System & App Protection Override above.",
+            ])
         #expect(launcher.state.value.opened == [PermissionCommand.settings])
     }
 
     @Test("C14.49: a granted permission is one line, with listen on only while the switch is off")
     func permissionGranted() async throws {
         let folder = try TemporaryFolder()
-        let launcher = FakeLauncher(lines: [PermissionCommand.line(granted: true)])
+        let launcher = FakeLauncher(lines: [
+            PermissionCommand.line(granted: true), PermissionCommand.classicLine(granted: true),
+        ])
         let relay = try relay(folder, launcher)
         func printed() async throws -> [String] {
             try await PermissionCommand.fromTerminal(
@@ -144,9 +171,11 @@ private final class FakeLauncher: AppLaunching, Sendable {
             ).lines
         }
 
-        #expect(try await printed() == ["LuLu access: granted. Next: coral listen on"])
+        #expect(
+            try await printed()
+                == ["LuLu access: granted. Next: coral listen on", "Accessibility: on."])
         try Ledger(CoralPaths(home: folder.url).database).setOn(true)
-        #expect(try await printed() == ["LuLu access: granted."])
+        #expect(try await printed() == ["LuLu access: granted.", "Accessibility: on."])
         #expect(launcher.state.value.opened.isEmpty)
     }
 

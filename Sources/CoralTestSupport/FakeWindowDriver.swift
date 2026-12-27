@@ -15,6 +15,8 @@ public final class FakeWindowDriver: WindowDriver, Sendable {
         /// nil: as long as `windows` is not empty.
         public var alertOnScreen: Bool?
         public var permitted = true
+        /// nil: the classic answer follows `permitted`.
+        public var classicPermitted: Bool?
         public var luluUnchanged = true
         public var activity: OwnerActivity?
         /// The result of the control methods when no fault is set.
@@ -43,6 +45,10 @@ public final class FakeWindowDriver: WindowDriver, Sendable {
     }
 
     public func isPermitted() -> Bool { faults.enterBlocking(.permission) == nil && state.value.permitted }
+
+    public func isClassicPermitted() -> Bool {
+        state.value.classicPermitted ?? isPermitted()
+    }
 
     public func requestPermission() { state.update { $0.changes.append(.requestPermission) } }
 

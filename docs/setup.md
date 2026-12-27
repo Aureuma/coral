@@ -92,7 +92,7 @@ Then make the [policy](policy.md) yours and run `coral policy check`. The starte
 `on_undecided = "leave"`, so an alert that nobody can clearly answer stays open. If you already
 have a policy from another Mac, run `coral policy use <file>`.
 
-## Permission, for LuLu only
+## Permission
 
 ```sh
 coral permission
@@ -102,11 +102,15 @@ This starts the installed app, so that macOS asks for Coral and not for your ter
 permission is already granted, it also opens System Settings > Privacy & Security > System & App
 Protection Override. There:
 
-1. Turn on Coral. If it is not listed, click + and choose `/Applications/Coral.app`.
-2. Click Choose Apps and select only LuLu.
-3. Choose At Any Time, then Done.
+1. Add Coral with + and choose `/Applications/Coral.app` if it is not listed, then turn Coral on
+   Generally. Do not limit Coral to LuLu only: on macOS 27.3 that breaks deep alert reading.
+2. Choose At Any Time, then Done.
 
-Coral never asks for access to all apps. Without this permission it does not press buttons.
+The Accessibility pane on macOS 27.3 has no Add button and lists only designated apps; Coral is
+not added there. Coral is turned on under System & App Protection Override above.
+
+Coral never asks for access to all apps. Without this permission it cannot read LuLu's windows or
+press its buttons.
 
 ## Notifications
 

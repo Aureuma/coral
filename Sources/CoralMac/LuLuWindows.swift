@@ -26,6 +26,7 @@ protocol AXNode: AnyObject {
 /// The macOS calls behind the walk, so tests can use a fake element tree.
 protocol AXSource {
     func isPermitted(prompt: Bool) -> Bool
+    func isClassicPermitted() -> Bool
     func luluIdentity() -> ProcessIdentity?
     func application(pid: Int32) -> (any AXNode)?
     func focused(in app: any AXNode) -> (any AXNode)?
@@ -102,6 +103,10 @@ public final class LuLuWindows: WindowDriver {
 
     public func isPermitted() -> Bool {
         source.isPermitted(prompt: false)
+    }
+
+    public func isClassicPermitted() -> Bool {
+        source.isClassicPermitted()
     }
 
     public func requestPermission() {
@@ -300,6 +305,12 @@ struct RealAXSource: AXSource {
         ]
         if prompt { options["AXTrustedCheckOptionPrompt"] = true }
         return AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
+    /// Classic trust of this process, with no target: the grant real AX reads need.
+    func isClassicPermitted() -> Bool {
+        guard #available(macOS 27.3, *) else { return false }
+        return AXIsProcessTrustedWithOptions([:] as CFDictionary)
     }
 
     func luluIdentity() -> ProcessIdentity? {

@@ -494,14 +494,14 @@ private final class StubNotifier: Notifier, @unchecked Sendable {
         let clock = FakeClock()
         let driver = FakeWindowDriver(clock: clock)
         let granted = try PermissionCommand.run(driver: driver, perAppSupported: true)
-        #expect(granted.lines == ["LuLu access: granted."])
+        #expect(granted.lines == ["LuLu access: granted.", "Accessibility: on."])
         #expect(driver.state.value.changes == [.requestPermission])
 
         let refused = FakeWindowDriver(clock: clock)
         refused.state.update { $0.permitted = false }
         #expect(
             try PermissionCommand.run(driver: refused, perAppSupported: true).lines
-                == ["LuLu access: not granted yet."])
+                == ["LuLu access: not granted yet.", "Accessibility: off."])
     }
 
     @Test("C14.25: permission below macOS 27.3 refuses with the spec text and prompts for nothing")
