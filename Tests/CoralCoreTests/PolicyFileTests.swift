@@ -110,6 +110,13 @@ private let broken: [(String, String)] = [
         #expect(try load("[judge]\nformat = \"\(word)\"").judge.format == value)
     }
 
+    @Test func judgeFallbackModelLoads() throws {  // C1.3
+        let policy = try load("[judge]\nmodel = \"a/b\"\nfallback_model = \"c/d\"")
+        #expect(policy.judge.fallbackModel == "c/d")
+        #expect(try load("").judge.fallbackModel == nil)
+        #expect(throws: PolicyError.self) { try load("[judge]\nfallback_model = \"\"") }
+    }
+
     @Test func judgeFormatWordRefused() {  // C1.3
         let error = #expect(throws: PolicyError.self) { try load("[judge]\nformat = \"carrier\"") }
         #expect(error?.description.contains("\"systemone\" or \"chat\"") == true)

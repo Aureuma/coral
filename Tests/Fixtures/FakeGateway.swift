@@ -178,11 +178,17 @@ while let raw = readLine(strippingNewline: false) {
     count += 1
     var id = ""
     var host = ""
+    var model = ""
     if let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] {
         id = object["id"] as? String ?? "\(object["id"] ?? "")"
         requestPath = object["path"] as? String ?? ""
+        model = ((object["body"] as? [String: Any])?["model"] as? String) ?? ""
         let state = (object["body"] as? [String: Any])?["state"] as? [String: Any]
         host = state?["host"] as? String ?? ""
+    }
+    if currentMode() == "failAll" || (currentMode() == "failFirst" && model == "primary-model") {
+        writeLine(answerObject(id: id, status: 429, message: "rate limited"))
+        continue
     }
     if host.hasPrefix("badpath") {
         writeLine(answerObject(id: id, status: 404, message: "unknown path"))

@@ -24,6 +24,9 @@ public struct JudgeSettings: Hashable, Sendable {
     public var omp = "omp"
     public var model = "@judge"
     public var format: JudgeFormat = .systemone
+    /// A second model tried once when the first fails (never for a dropped request),
+    /// inside the same wait. Nil is no fallback.
+    public var fallbackModel: String?
     public var timeoutSeconds = 20
 
     public init() {}
@@ -201,6 +204,12 @@ private func judgeSettings(_ table: inout StrictTable, home: String) throws -> J
                 "judge.format must be \"systemone\" or \"chat\", not \"\(word)\"")
         }
         judge.format = format
+    }
+    if let word = try table.string("fallback_model") {
+        guard !trimmed(word).isEmpty else {
+            throw PolicyError("judge.fallback_model must not be empty")
+        }
+        judge.fallbackModel = word
     }
     if let seconds = try table.integer("timeout_seconds") {
         guard seconds > 0 else { throw PolicyError("judge.timeout_seconds must be greater than zero") }

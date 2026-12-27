@@ -91,7 +91,8 @@ private struct Rig {
     init(
         waitLimit: Duration? = nil, idleLimit: Duration = .seconds(600),
         clock given: (any MonotonicClock)? = nil, timeoutSeconds: Int? = nil,
-        format: JudgeFormat = .systemone
+        format: JudgeFormat = .systemone, model: String = "@judge",
+        fallbackModel: String? = nil
     ) throws {
         let clock: any MonotonicClock =
             given ?? (waitLimit == nil ? FakeClock() : SystemMonotonicClock())
@@ -110,13 +111,16 @@ private struct Rig {
         if let timeoutSeconds {
             var settings = JudgeSettings()
             settings.omp = binary.path(percentEncoded: false)
+            settings.model = model
             settings.timeoutSeconds = timeoutSeconds
             settings.format = format
+            settings.fallbackModel = fallbackModel
             gateway = JudgeGateway(
                 settings: settings, clock: clock, parentEnvironment: environment)
         } else {
             gateway = JudgeGateway(
-                omp: binary.path(percentEncoded: false), format: format, waitLimit: waitLimit,
+                omp: binary.path(percentEncoded: false), model: model, format: format,
+                fallbackModel: fallbackModel, waitLimit: waitLimit,
                 idleLimit: idleLimit, clock: clock, parentEnvironment: environment)
         }
     }
@@ -235,6 +239,33 @@ struct JudgeGatewayTests {
             scores(of: outcomes[0]) == Scores(telemetry: 0.05, forbidden: 0.06, expected: 0.91, known: 0.95))
         let requests = rig.requests()
         #expect(requests.count == 1 && requests[0].contains(#""path":"/v1/chat/completions""#))
+        await rig.gateway.shutdown()
+    }
+
+    @Test("C10.29: a failed first model is tried once with the fallback model, same wait")
+    func fallbackModelTriedOnce() async throws {
+        let rig = try Rig(
+            format: .chat, model: "primary-model", fallbackModel: "fallback-model")
+        try rig.setMode("failFirst")
+        let outcomes = await rig.gateway.judge([judgeQuery()])
+        try #require(
+            scores(of: outcomes[0]) == Scores(telemetry: 0.05, forbidden: 0.06, expected: 0.91, known: 0.95))
+        let requests = rig.requests()
+        #expect(requests.count == 2)
+        #expect(requests[0].contains(#""model":"primary-model""#))
+        #expect(requests[1].contains(#""model":"fallback-model""#))
+        await rig.gateway.shutdown()
+    }
+
+    @Test("C10.29: both models failing delivers the failure, tried once each")
+    func fallbackBothFail() async throws {
+        let rig = try Rig(
+            format: .chat, model: "primary-model", fallbackModel: "fallback-model")
+        try rig.setMode("failAll")
+        let outcomes = await rig.gateway.judge([judgeQuery()])
+        #expect(scores(of: outcomes[0]) == nil)
+        #expect(failedText(of: outcomes[0])?.contains("429") == true)
+        #expect(rig.requests().count == 2)
         await rig.gateway.shutdown()
     }
 

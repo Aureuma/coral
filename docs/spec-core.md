@@ -28,6 +28,7 @@ File: `~/.config/coral/policy.toml` (TOML). Coral never overwrites it. The whole
 | `[judge] omp` | string | `"omp"` | Judge program, non-empty. A leading `~/` is the home folder; `~` anywhere else is literal |
 | `[judge] model` | string | `"@judge"` | Non-blank |
 | `[judge] format` | `"systemone"`, `"chat"` | `"systemone"` | How the model is asked (§3.2). Any other value is refused, naming the two valid values |
+| `[judge] fallback_model` | string | none | A second model tried once when the first model's answer fails (§3.2), inside the same wait; non-blank when present |
 | `[judge] timeout_seconds` | int 1 to 300 | 20 | The cap stops a setting that waits for ever. The wait for an answer counts from when a request is sent to the ready gateway, at most this many seconds (at most 30; 7 s when no policy timeout applies); waiting in the queue behind sent requests has its own 40 s limit, so one attempt (queue plus sent wait) is at most 70 s (§3.4). A rate-limit answer and omp's fallback attempt need the larger wait |
 | `[cutoffs] block_telemetry` | 0 to 1 | 0.75 | Block at or above this score |
 | `[cutoffs] block_forbidden` | 0 to 1 | 0.70 | |
@@ -257,7 +258,9 @@ The first line is a banner without `id` (`{"ready":true,"version":"…"}`): the 
 
 `signer` is `"apple"`, `"ad_hoc"`, `"unsigned"` or `{"developer":"Developer ID Application: …"}`. Ids are unique for the life of the listener. There is no cancel message; a late answer is dropped by its id. Requests run side by side and answers may come in any order.
 
-With `[judge] format = "chat"` the same data and questions go instead in one message to `/v1/chat/completions`, for a chat model omp does not serve as a decisions model: the message is the untrusted-data sentence, "Answer each question with a probability between 0 and 1 that the answer is yes.", the connection as one JSON object with the same fields as `state` above, the four questions with the same instructions, and "Reply with JSON only, exactly: `{"telemetry":<number>,"forbidden":<number>,"expected":<number>,"known":<number>}`". The body also holds `max_tokens: 200`. A chat answer is `{"choices":[{"message":{"content":"…"}}]}` where the content is that JSON object.
+With `[judge] format = "chat"` the same data and questions go instead in one message to `/v1/chat/completions`, for a chat model omp does not serve as a decisions model: the message is the untrusted-data sentence, "Answer each question with a probability between 0 and 1 that the answer is yes.", the connection as one JSON object with the same fields as `state` above, the four questions with the same instructions, then fixed scoring guidance (what counts as telemetry collection, direction, collection-word host names including `sdk` subdomains contacted by third-party programs, and score anchors; no host, vendor or case is named), and "Reply with JSON only, exactly: `{"telemetry":<number>,"forbidden":<number>,"expected":<number>,"known":<number>}`". The body also holds `max_tokens: 200` and `temperature: 0`. A chat answer is `{"choices":[{"message":{"content":"…"}}]}` where the content is that JSON object.
+
+With `[judge] fallback_model` set, a failed answer (an error status from the gateway, never a timeout or a dropped request, which are already resolved locally) sends the same question once more to the fallback model, inside the first attempt's deadline: the caller's total wait does not grow, and a second failure is delivered as the failure. The fallback model is named in Coral's policy, so the chain Coral uses is exactly `model`, then `fallback_model`; omp's judge role and its fallback chains play no part, whatever they later become.
 
 An answer:
 

@@ -224,6 +224,7 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C10.23 | `timeout_seconds = 20` and `= 3` | caller waits 7 s; 3 s |
 | C10.25 | `format = "chat"` request | one chat-completions message with the same connection data and the four questions |
 | C10.28 | `format = "chat"` answer | the JSON object in the message gives the scores; a missing, out-of-range or non-JSON score, or an error status, fails only that request |
+| C10.29 | `fallback_model` set, first model answers 429, and both answer 429 | the question is sent once to the fallback model inside the same wait and answered there; when both fail, the failure is delivered after one try each |
 
 ## 11. Ledger and switch
 

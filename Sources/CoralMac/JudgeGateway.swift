@@ -16,6 +16,9 @@ private final class GatewayEntry {
     var limit = Duration.zero
     /// When the caller handed it over: the queue wait counts from here.
     var asked = Instant(.zero)
+    /// The model this attempt asks; the fallback model once the first answer failed.
+    var requestModel = ""
+    var fallbackUsed = false
     var resends = 0
     var callerGone = false
     var continuation: CheckedContinuation<JudgeOutcome, Never>?
@@ -72,6 +75,7 @@ public actor JudgeGateway: Judge {
     private let omp: String
     private let model: String
     private let format: JudgeFormat
+    private let fallbackModel: String?
     private let waitLimit: Duration
     private let idleLimit: Duration
     private let clock: any MonotonicClock
@@ -98,6 +102,7 @@ public actor JudgeGateway: Judge {
 
     public init(
         omp: String, model: String = "@judge", format: JudgeFormat = .systemone,
+        fallbackModel: String? = nil,
         waitLimit: Duration = .seconds(7),
         idleLimit: Duration = .seconds(600), clock: any MonotonicClock = SystemMonotonicClock(),
         parentEnvironment: [String: String] = ProcessInfo.processInfo.environment
@@ -105,6 +110,7 @@ public actor JudgeGateway: Judge {
         self.omp = omp
         self.model = model
         self.format = format
+        self.fallbackModel = fallbackModel
         self.waitLimit = waitLimit
         self.idleLimit = idleLimit
         self.clock = clock
@@ -117,6 +123,7 @@ public actor JudgeGateway: Judge {
     ) {
         self.init(
             omp: settings.omp, model: settings.model, format: settings.format,
+            fallbackModel: settings.fallbackModel,
             waitLimit: min(
                 max(.seconds(settings.timeoutSeconds), .seconds(1)), Self.maxConfiguredWait),
             idleLimit: Self.idleExit, clock: clock, parentEnvironment: parentEnvironment)
@@ -132,7 +139,9 @@ public actor JudgeGateway: Judge {
         if shutDown { return queries.map { _ in .dropped(Self.stoppedText) } }
         let entries = queries.map { query -> GatewayEntry in
             nextToken += 1
-            return GatewayEntry(token: nextToken, query: query)
+            let entry = GatewayEntry(token: nextToken, query: query)
+            entry.requestModel = model
+            return entry
         }
         for entry in entries { entry.asked = clock.now }
         queued.append(contentsOf: entries)
@@ -241,7 +250,8 @@ public actor JudgeGateway: Judge {
             let id = "\(session.generation)-\(nextID)"
             let line: [UInt8]
             do {
-                line = try JudgeProtocol.request(id: id, model: model, format: format, query: entry.query)
+                line = try JudgeProtocol.request(
+                    id: id, model: entry.requestModel, format: format, query: entry.query)
             } catch {
                 queued.removeFirst()
                 entry.timeoutTask?.cancel()
@@ -255,8 +265,12 @@ public actor JudgeGateway: Judge {
             entry.generation = session.generation
             entry.order = nextOrder
             entry.timeoutTask?.cancel()
-            entry.deadline = clock.now.advanced(by: waitLimit)
-            entry.limit = waitLimit
+            // A fallback attempt keeps the first attempt's deadline: the caller's
+            // total wait does not grow when the second model is tried.
+            if !entry.fallbackUsed {
+                entry.deadline = clock.now.advanced(by: waitLimit)
+                entry.limit = waitLimit
+            }
             sent[id] = entry
             armTimeout(entry)
             touchActivity()
@@ -458,6 +472,17 @@ public actor JudgeGateway: Judge {
         }
         guard let (entry, outcome) = JudgeProtocol.take(line, from: &sent, format: format)
         else { return }
+        // The first model failed (an error answer, never a timeout: a timed-out entry is
+        // already resolved): try the fallback model once, inside the same deadline, or
+        // deliver the failure. Dropped and timed-out outcomes never reach this path.
+        if case .failed = outcome, !entry.fallbackUsed, let fallbackModel {
+            entry.fallbackUsed = true
+            entry.requestModel = fallbackModel
+            entry.id = ""
+            queued.insert(entry, at: 0)
+            Task { await self.pump() }
+            return
+        }
         entry.timeoutTask?.cancel()
         entry.timeoutTask = nil
         touchActivity()
