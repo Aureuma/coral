@@ -1,5 +1,20 @@
 # Changelog
 
+## [v0.5.0] - 2026-12-28
+
+### Added
+
+- Added the Coral window in the same app: open Coral from Finder or the Dock for the switch, what needs your eye, recent decisions and the listener, judge and policy state. Closing it or quitting leaves Coral switched exactly as it was.
+- Added Activity: recent alerts and saved decisions in two timelines, with filters and an inspector showing the reason, the saved-rule evidence and the judge scores. It reads only. Recording or undoing your own decision stays `coral allow`, `coral block` and `coral undo`.
+- Added Rules: your policy, your recorded decisions and LuLu's saved rules side by side, including which rules Coral's own presses made and how long each will last. The window changes none of them.
+- Added the Judge screen: the saved primary and fallback models, the judge program and timeout, a model picker and a test question through the same path the listener uses. Apply saves through the same checked policy replacement as the command line, with a numbered backup.
+- Added Permissions & Health and Updates & Help. The first shows the LuLu access and notification states and opens the matching settings pane. The second shows the running, installed and Homebrew versions and the update commands, and checks nothing online.
+- Added a plain-text policy editor in the window, with the policy checked before it is saved, a guard against overwriting changes made elsewhere, and the numbered backup kept.
+
+### Changed
+
+- The app is named Coral in every layout. Its bundle name and display name are Coral whatever the bundle folder is called.
+
 ## [v0.4.0] - 2026-12-28
 
 ### Added
