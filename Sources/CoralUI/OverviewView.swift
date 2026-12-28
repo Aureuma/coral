@@ -63,7 +63,12 @@ public struct OverviewView: View {
         if let stopped = presentation.problems.first(where: { $0.text.hasPrefix("Stopped") }) {
             banner(stopped.text, symbol: "hand.raised")
         }
-        let otherProblems = presentation.problems.filter { !$0.text.hasPrefix("Stopped") }
+        if let missingAccess = presentation.missingAccessText {
+            missingAccessBanner(missingAccess)
+        }
+        let otherProblems = presentation.problems.filter {
+            !$0.text.hasPrefix("Stopped") && $0.text != presentation.missingAccessText
+        }
         if !otherProblems.isEmpty {
             problemsCard(otherProblems)
         }
@@ -243,6 +248,22 @@ public struct OverviewView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+    }
+
+    private func missingAccessBanner(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("LuLu access is missing", systemImage: "exclamationmark.triangle")
+                .font(.headline)
+            Text(text + " Coral cannot press anything until the listener reports access again.")
+                .textSelection(.enabled)
+            Button("Open Permissions & Health") { store.section = .health }
+                .buttonStyle(.glass)
+                .controlSize(.small)
+                .help("Open Permissions & Health to grant LuLu access")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

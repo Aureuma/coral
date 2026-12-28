@@ -64,8 +64,11 @@ struct CoralCommands: Commands {
                         KeyEquivalent(Character(String(index + 1))), modifiers: .command)
             }
             Divider()
-            Button("Refresh") { Task { await store.refresh() } }
+            Button("Refresh") { Task { await store.refreshAll() } }
                 .keyboardShortcut("r", modifiers: .command)
+            Button("Show/Hide Inspector") { store.inspectorShown.toggle() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(store.section != .activity && store.section != .rules)
         }
         CommandMenu("Help") {
             Button("Coral Help") { store.section = .help }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The one Coral window: a native sidebar of the six sections and one detail pane.
-/// Overview is wired to real data in this slice; the other sections follow in order.
+/// Overview and Activity are wired to real data; the other sections follow in order.
 public struct CoralWindow: View {
     @Bindable var store: CoralStore
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
@@ -39,7 +39,7 @@ public struct CoralWindow: View {
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button {
-                            Task { await store.refresh() }
+                            Task { await store.refreshAll() }
                         } label: {
                             Label("Refresh", systemImage: "arrow.clockwise")
                                 .labelStyle(.iconOnly)
@@ -58,7 +58,9 @@ public struct CoralWindow: View {
         switch store.section {
         case .overview:
             OverviewView(store: store)
-        case .activity, .rules, .judge, .health, .help:
+        case .activity:
+            ActivityView(store: store)
+        case .rules, .judge, .health, .help:
             ContentUnavailableView {
                 Label(store.section.title, systemImage: store.section.symbol)
             } description: {
