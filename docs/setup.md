@@ -91,9 +91,9 @@ requests it can send are the ones you press: Test Question and Run Diagnostics.
   update commands to copy. It never checks online and installs nothing itself: updating stays
   `brew update`, `brew upgrade coral`, then `coral install` ([Updating](#updating)).
 
-A rule Coral presses for a judge, fallback or `allow_all` answer is saved for that program
-process's lifetime (LuLu's Process lifetime duration). Rules from your policy and your own
-recorded decisions last Always, unless the entry sets `expires_hours`.
+A rule Coral presses for a judge or fallback answer is saved for that program process's
+lifetime (LuLu's Process lifetime duration). Rules from your policy and your own recorded
+decisions last Always, unless the entry sets `expires_hours`.
 
 ### The judge picker
 
@@ -168,8 +168,10 @@ omp = "~/.local/bin/omp"
 ```
 
 Then make the [policy](policy.md) yours and run `coral policy check`. The starter has
-`on_undecided = "leave"`, so an alert that nobody can clearly answer stays open. If you already
-have a policy from another Mac, run `coral policy use <file>`.
+`on_undecided = "leave"`, which is kept for compatibility: Coral never leaves an alert that
+nobody can clearly answer open. An unsure judge answer leans allow or block by its scores,
+and when the judge cannot answer, Allow is pressed, each for the process lifetime. If you
+already have a policy from another Mac, run `coral policy use <file>`.
 
 ## Permission
 

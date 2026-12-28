@@ -240,10 +240,10 @@ Every result that comes back carries the alert's identity, a generation number a
 **Outcomes:** `open`, then exactly one of:
 
 - `pressed`: confirmed, or sent and not provable. Never touched again.
-- `left(reason, policyFingerprint)`: the policy or judge is unsure and the setting is leave; Coral is switched off; the endpoint has no name or address; a conflict with an owner rule; unsafe input. A new policy, switching on or an owner decision reopens it. A changed process identity is left for good. A left alert is still watched for a program that has ended.
+- `left(reason, policyFingerprint)`: the decision is a leave (unsafe input, no name or address, names that disagree, or more than 12 names to judge: never an undecided case, `spec-core.md` §2.4); Coral is switched off; a conflict with an owner rule. A new policy, switching on or an owner decision reopens it. A changed process identity is left for good. A left alert is still watched for a program that has ended.
 - `gone`: see below. If nothing was recorded, one record `closed_before_answered`.
 
-Everything else keeps the alert open with a next try time and a reason: a lock, an empty or unreadable list, a pointer or focus hold, a control the owner changed (decide afresh), a failed LuLu or program check, a path mismatch, an unreadable ledger, policy or rules, a judge error or timeout under `leave`, missing permission, another press running. One log line per change of reason, not per retry.
+Everything else keeps the alert open with a next try time and a reason: a lock, an empty or unreadable list, a pointer or focus hold, a control the owner changed (decide afresh), a failed LuLu or program check, a path mismatch, an unreadable ledger, policy or rules, a dropped judge request, missing permission, another press running. One log line per change of reason, not per retry. A judge failure is not in this list: it is decided at once (`spec-core.md` §2.4).
 
 Switched off means: decide as usual, press and open nothing, and record what Coral would have done.
 
@@ -272,7 +272,7 @@ A record says "allow" or "block" only for a press Coral made and confirmed.
 
 - The gateway and its limits are in `spec-core.md` §3: at most 8 unanswered requests, oldest first. The wait for an answer counts from when a request is sent (the policy judge timeout, at most 30 s; 7 s when no policy timeout applies); the queue wait is at most 40 s, so one attempt is at most 70 s, below the 90 s watchdog (the one resend after a process exit can double it, with ticks feeding the watchdog meanwhile).
 - Identical alerts (path, signer, key, host, port) share one judge call.
-- Failures under `leave` are retried after 1, 3 and 30 s, then every 5 minutes, while the alert is open. Failures are never saved as answers. Under `allow_all` a failure is decided at once (Allow for the process lifetime). A request dropped for technical reasons is never a failure.
+- A failure is decided at once under either setting (Allow for the process lifetime, `spec-core.md` §2.4) and is never saved as an answer. The failure still starts an outage: one notification after 10 minutes down, as before. A request dropped for technical reasons is never a failure and is sent again.
 - A judge call or name lookup never runs on the listener's queue.
 - Before an answer is used, the policy fingerprint, switch, owner decisions and alert are checked again (the generation number).
 - Names for bare addresses (`spec-core.md` §5) are looked up before the judge, one round of 2 s.
@@ -293,7 +293,7 @@ A record says "allow" or "block" only for a press Coral made and confirmed.
 
 **Permission:** macOS 27.3 per-app access to LuLu only (System Settings > Privacy & Security > System & App Protection Override). Only `coral permission` may prompt. Accessibility calls come from the app's binary. An update must keep the access.
 
-**Install:** build, sign and check the new bundle beside the old one, check that it may replace it (`spec-core.md` §8.11) before the job is unregistered, then swap by rename; a break at any step leaves a working app, and the next run recovers an interrupted swap and registers its job before anything else. The switch keeps its state and a saved stop survives. A fresh installation is off and its policy leaves what it does not know. The link in `~/.local/bin` is optional and for direct builds.
+**Install:** build, sign and check the new bundle beside the old one, check that it may replace it (`spec-core.md` §8.11) before the job is unregistered, then swap by rename; a break at any step leaves a working app, and the next run recovers an interrupted swap and registers its job before anything else. The switch keeps its state and a saved stop survives. A fresh installation is off and its policy never leaves an undecided alert open. The link in `~/.local/bin` is optional and for direct builds.
 
 **Diagnostics:** `~/Library/Logs/Coral/listen.log`, 5 MB, one old file, written by the process itself.
 
@@ -330,7 +330,7 @@ Notifications are listed in `spec-core.md` §7.
 | Check threads / limit | 4 / 10 s | Calls block and cannot be cancelled |
 | Lookup round / threads | 2 s / 8 | A connection is waiting; lookups cannot pile up |
 | Judge wait / unanswered | policy timeout once sent (≤30 s; 7 s default), queue ≤40 s / 4 | See `spec-core.md` §3.4 |
-| Judge retries | 1, 3, 30 s, then 5 min | An outage should not be hammered |
+| Judge failure | decided at once, no retry | The never-leave rule (`spec-core.md` §2.4) |
 | Judge outage notice | 10 min | Short outages need no message |
 | Saved scores | under 23 h | Judged again each day |
 | Status heartbeat / stale | 30 s / 120 s | Four missed reports |

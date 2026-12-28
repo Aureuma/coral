@@ -153,34 +153,34 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C7.15 | missing `known`; telemetry NaN, inf, −0.01, 1.01 | | failure naming the score |
 | C7.16 | cutoffs `block_telemetry` .60, `allow_expected_min` .50 | (.60,0,1,1); (0,0,.50,1) | B; A |
 | C7.17 | high | unsigned, ad hoc, blank authority, shared host, bare address | B for every setting |
-| C7.18 | good | bare address | unsure; A under `allow_all` |
+| C7.18 | good | bare address | unsure, leans allow: A for the process lifetime under either setting |
 | C7.19 | | basis: changes with statement, model, any cutoff, `on_undecided`; same file same basis; fixed decisions have none | |
 
 ## 8. `on_undecided` (fake judge)
 
 | Id | Setting | Input | Expected |
 |---|---|---|---|
-| C8.1 | leave | unsure | leave, scores kept |
+| C8.1 | leave; allow_all | unsure | leans by score (allow above block: A; below: B; tie: B) for the process lifetime, scores kept |
 | C8.2 | `block`, `allow` | unsure | dropped: these settings are refused (C1.2) |
 | C8.3 | `block`, `allow` | judge error | dropped: same reason |
-| C8.4 | leave | judge's own program; port 8443 | leave, 0 calls, source fallback |
+| C8.4 | leave; allow_all | judge's own program; port 8443 | own program: A for the process lifetime, 0 calls, source fallback; 8443: name judged, bare address A, 0 calls |
 | C8.5 | `allow` | telemetry or forbidden .50 | dropped: same reason |
 | C8.6 | `allow` | protective cases | dropped: same reason |
-| C8.7 | allow_all | unsigned good; unsigned high; bare address high; bare address good | A; B; B; A |
-| C8.8 | allow_all | judge error | A for the process lifetime, source fallback, reason names `allow_all` |
+| C8.7 | leave; allow_all | unsigned good; unsigned high; bare address high; bare address good | A (leans allow); B; B; A (leans allow) |
+| C8.8 | leave; allow_all | judge error | A for the process lifetime, source fallback |
 | C8.9 | allow_all | fixed-blocked host | B policy, 0 calls |
-| C8.10 | allow_all | name on 8443 | judge asked; unsure: A; high: B |
-| C8.11 | allow_all | address on 8443 | A for the process lifetime, 0 calls |
-| C8.12 | allow_all | judge's own program | A, 0 calls |
+| C8.10 | leave; allow_all | name on 8443 | judge asked; unsure leans: A or B by score; high: B |
+| C8.11 | leave; allow_all | address on 8443 | A for the process lifetime, 0 calls |
+| C8.12 | leave; allow_all | judge's own program | A for the process lifetime, 0 calls |
 | C8.13 | any | the judge binary or its bundle, not listed | not judged |
 | C8.14 | any | judge binary, fixed-allowed host | fixed A, 0 calls |
-| C8.15 | allow_all, 1, 5, 12 candidate names | all unsure: A for the process lifetime in one judge call; one high: B; one failed: A for the process lifetime | |
-| C8.16 | any | saved scores: high for an unsigned program: B at every setting; good for ad hoc: `allow_all` A, `leave` leave; unsure for a signed program: `allow_all` A, `leave` leave; empty scores: none | |
-| C8.17 | leave | judge error | the alert stays open and is retried; no decision |
+| C8.15 | leave; allow_all, 1, 5, 12 candidate names | all unsure leaning allow: A for the process lifetime in one judge call; one high: B; one unsure leaning block: B; one failed: A for the process lifetime | |
+| C8.16 | any | saved scores: high for an unsigned program: B at every setting; good for ad hoc: A leaning allow at every setting; unsure for a signed program: leans by score at every setting; empty scores: none | |
+| C8.17 | leave; allow_all | judge error | A for the process lifetime at once, source fallback; the outage is still reported |
 | C8.18 | leave; allow_all | several names, all fixed-blocked | B, permanent, 0 calls |
 | C8.19 | leave; allow_all | several names, one blocked | leave |
-| C8.20 | leave | several names, none blocked | leave |
-| C8.21 | allow_all | more than 12 names | leave |
+| C8.20 | leave; allow_all | several names, none blocked | judged together; leans by score for the process lifetime |
+| C8.21 | leave; allow_all | more than 12 names | leave |
 | C8.22 | any | own program path at `/` or `/opt` that merely contains the judge | judged as usual |
 
 ## 9. Unsafe input

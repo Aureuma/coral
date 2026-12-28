@@ -56,8 +56,8 @@ then the last five listener decisions under Recent alerts with View All opening 
 A missing, dead or over-120-second listener report makes live facts unknown; Overview
 shows the last report time and never a green status. Stopped, pending press, unreadable
 journal, locked screen, passive LuLu and invalid policy are each marked distinctly. A
-judge outage names the policy in force: under `leave` alerts wait and Coral retries;
-under `allow_all` undecided alerts may be allowed for the process lifetime. With the
+judge outage says alerts are still decided for the process lifetime: by the judge's
+leaning scores, or Allow when the judge cannot answer. With the
 switch off and a fresh report behind it, Overview says exactly: "Off. Coral can still
 check alerts and ask the judge. It won’t press anything." With no decisions it says "No
 alerts recorded yet."; damaged log lines get their own count line and valid lines stay.
