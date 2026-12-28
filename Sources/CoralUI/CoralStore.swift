@@ -56,6 +56,18 @@ public final class CoralStore {
     public var doctorProblem: String?
     /// The last Updates & Help version read.
     public var help: HelpSnapshot?
+    /// Whether the policy editor sheet is showing, and its draft state. The draft lives
+    /// here so Check/Apply and the menu, Judge and Rules entry points share one editor.
+    public var showPolicyEditor = false
+    public var policyDraft: String?
+    public private(set) var policyLoadedText: String?
+    public private(set) var policyLoadedPolicy: Policy?
+    public private(set) var policyEditorPath = ""
+    public private(set) var policyEditorMissing = false
+    public var policyCheckLines: [String]?
+    public var policyCheckError: String?
+    public var policyCheckedPolicy: Policy?
+    public var policyEditorProblem: String?
 
     private let client: any OverviewReading
     private let activityClient: any ActivityReading
@@ -63,6 +75,7 @@ public final class CoralStore {
     private let judgeClient: any JudgeReading
     private let healthClient: any HealthReading
     private let helpClient: any HelpReading
+    private let policyEditorClient: any PolicyEditorReading
     private var generation = 0
     private var activityGeneration = 0
     private var rulesGeneration = 0
@@ -71,6 +84,7 @@ public final class CoralStore {
     private var helpGeneration = 0
     private var judgeDraftLoaded = false
     private var judgeTestTask: Task<Void, Never>?
+    private var policyCheckedText: String?
     private var doctorTask: Task<Void, Never>?
     private var doctorGeneration = 0
     private var historyInFlight: Set<Int64> = []
@@ -81,7 +95,8 @@ public final class CoralStore {
         rulesClient: any RulesReading = LiveRulesClient(),
         judgeClient: any JudgeReading = LiveJudgeClient(),
         healthClient: any HealthReading = LiveHealthClient(),
-        helpClient: any HelpReading = LiveHelpClient()
+        helpClient: any HelpReading = LiveHelpClient(),
+        policyEditorClient: any PolicyEditorReading = LivePolicyEditorClient()
     ) {
         self.client = client
         self.activityClient = activityClient
@@ -89,6 +104,19 @@ public final class CoralStore {
         self.judgeClient = judgeClient
         self.healthClient = healthClient
         self.helpClient = helpClient
+        self.policyEditorClient = policyEditorClient
+    }
+
+    /// Whether the draft differs from what is on disk (or the starter when missing).
+    public var policyEditorDirty: Bool {
+        guard let draft = policyDraft else { return false }
+        return draft != (policyLoadedText ?? StarterPolicy.text)
+    }
+
+    /// Whether the current draft passed Check unchanged and may be applied.
+    public var policyEditorCanApply: Bool {
+        policyCheckedText != nil && policyCheckedText == policyDraft
+            && (policyEditorDirty || policyEditorMissing)
     }
 
     /// Whether the draft choices differ from the saved ones.
@@ -347,6 +375,78 @@ public final class CoralStore {
         } catch {
             judgeApplyProblem = "\(error)"
         }
+    }
+
+    /// Loads the policy file into the editor draft. A missing file loads the starter
+    /// template as the draft; an unparseable file loads its text with the problem shown.
+    public func loadPolicyEditor(force: Bool = false) async {
+        guard force || policyDraft == nil else { return }
+        do {
+            let snapshot = try await policyEditorClient.load()
+            policyDraft = snapshot.text
+            policyLoadedText = snapshot.loadedText
+            policyLoadedPolicy = snapshot.policy
+            policyEditorPath = snapshot.path
+            policyEditorMissing = snapshot.loadedText == nil
+            policyCheckError = snapshot.problem
+            policyCheckLines = nil
+            policyCheckedPolicy = nil
+            policyCheckedText = nil
+            policyEditorProblem = nil
+        } catch {
+            policyEditorProblem = "\(error)"
+        }
+    }
+
+    /// Edits the draft. Any earlier check belonged to the old text, so it clears.
+    public func setPolicyDraft(_ text: String) {
+        policyDraft = text
+        if text != policyCheckedText {
+            policyCheckLines = nil
+            policyCheckError = nil
+            policyCheckedPolicy = nil
+            policyCheckedText = nil
+        }
+    }
+
+    /// Checks the current draft with the same parser `coral policy check` uses.
+    public func checkPolicyEditor() async {
+        guard let draft = policyDraft else { return }
+        do {
+            let result = try await policyEditorClient.check(text: draft)
+            policyCheckLines = result.lines
+            policyCheckedPolicy = result.policy
+            policyCheckError = nil
+            policyCheckedText = draft
+        } catch {
+            policyCheckLines = nil
+            policyCheckedPolicy = nil
+            policyCheckedText = nil
+            policyCheckError = "\(error)"
+        }
+    }
+
+    /// Saves the checked draft through the validated replacement and reloads it.
+    /// On failure the draft stays exactly as edited.
+    public func applyPolicyEditor() async {
+        guard policyEditorCanApply, let draft = policyDraft else { return }
+        do {
+            try await policyEditorClient.apply(text: draft, expected: policyLoadedText)
+            policyEditorProblem = nil
+            await loadPolicyEditor(force: true)
+        } catch {
+            policyEditorProblem = "\(error)"
+        }
+    }
+
+    /// Restores the on-disk text (or starter) into the draft, discarding edits.
+    public func discardPolicyDraft() {
+        policyDraft = policyLoadedText ?? StarterPolicy.text
+        policyCheckLines = nil
+        policyCheckError = nil
+        policyCheckedPolicy = nil
+        policyCheckedText = nil
+        policyEditorProblem = nil
     }
 
     /// Reads everything Rules shows, coalesced by generation like the other refreshes.

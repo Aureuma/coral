@@ -356,6 +356,153 @@ public struct LiveHelpClient: HelpReading {
     }
 }
 
+/// One load of the policy file for the editor: the text as it stands (or the starter
+/// template when there is no file yet), the exact bytes it came from for conflict
+/// detection, and its parse when it loads.
+public struct PolicyEditorSnapshot: Sendable {
+    public var text: String
+    /// The on-disk text at load, or nil when no policy file exists yet.
+    public var loadedText: String?
+    public var policy: Policy?
+    /// Why the on-disk text does not load, when it does not.
+    public var problem: String?
+    public var path: String
+
+    public init(text: String, loadedText: String?, policy: Policy?, problem: String?, path: String) {
+        self.text = text
+        self.loadedText = loadedText
+        self.policy = policy
+        self.problem = problem
+        self.path = path
+    }
+}
+
+/// The result of checking one draft with the same parser `coral policy check` uses.
+public struct PolicyCheckResult: Sendable {
+    public var lines: [String]
+    public var policy: Policy
+
+    public init(lines: [String], policy: Policy) {
+        self.lines = lines
+        self.policy = policy
+    }
+}
+
+/// The typed operations the policy editor calls. Saving goes only through
+/// `PolicyCommand.use` — the validated replacement with its numbered backup — after a
+/// parse of the draft and a byte comparison against the loaded file; the saved file is
+/// then reparsed and compared, rolling back to the previous bytes on any mismatch.
+public protocol PolicyEditorReading: Sendable {
+    func load() async throws -> PolicyEditorSnapshot
+    func check(text: String) async throws -> PolicyCheckResult
+    func apply(text: String, expected: String?) async throws
+}
+
+/// The real policy editor client, against the policy file of this installation
+/// (`coral policy path`). In QA the process HOME is a temp folder, so every write
+/// lands in the seeded temp policy only.
+public struct LivePolicyEditorClient: PolicyEditorReading {
+    public init() {}
+
+    public func load() async throws -> PolicyEditorSnapshot {
+        let context = try CommandContext.build(dataDirectory: nil)
+        return try Self.load(paths: context.paths, home: context.home)
+    }
+
+    public func check(text: String) async throws -> PolicyCheckResult {
+        try await Task.detached(priority: .utility) {
+            let context = try CommandContext.build(dataDirectory: nil)
+            return try Self.check(text: text, paths: context.paths, home: context.home)
+        }.value
+    }
+
+    public func apply(text: String, expected: String?) async throws {
+        try await Task.detached(priority: .utility) {
+            let context = try CommandContext.build(dataDirectory: nil)
+            try Self.apply(
+                text: text, expected: expected, paths: context.paths, home: context.home)
+        }.value
+    }
+
+    static func load(paths: CoralPaths, home: String) throws -> PolicyEditorSnapshot {
+        let shown = DisplayText.clean(paths.policy.path(percentEncoded: false))
+        guard let data = try PrivateFile.readPolicy(paths.policy) else {
+            return PolicyEditorSnapshot(
+                text: StarterPolicy.text, loadedText: nil, policy: nil, problem: nil, path: shown)
+        }
+        let text = String(decoding: data, as: UTF8.self)
+        do {
+            let policy = try Policy(data: data, home: home)
+            return PolicyEditorSnapshot(
+                text: text, loadedText: text, policy: policy, problem: nil, path: shown)
+        } catch let error as PolicyError {
+            return PolicyEditorSnapshot(
+                text: text, loadedText: text, policy: nil,
+                problem: DisplayText.clean(error.description), path: shown)
+        }
+    }
+
+    static func check(text: String, paths: CoralPaths, home: String) throws -> PolicyCheckResult {
+        let policy = try parsedDraft(text, paths: paths, home: home).policy
+        return PolicyCheckResult(lines: policy.summary(home: home), policy: policy)
+    }
+
+    static func apply(text: String, expected: String?, paths: CoralPaths, home: String) throws {
+        let current = try PrivateFile.readPolicy(paths.policy)
+        let currentText = current.map { String(decoding: $0, as: UTF8.self) }
+        guard currentText == expected else {
+            throw CommandError(
+                "The policy changed on disk since you opened it. Reload to see the current file, "
+                    + "or keep editing and save again after reloading.")
+        }
+        let draft = try parsedDraft(text, paths: paths, home: home, keepFile: true)
+        defer { try? PrivateFile.remove(draft.file) }
+        _ = try PolicyCommand.use(paths, file: draft.file, home: home)
+        // Verify what landed: reparse the target and compare every field with the draft.
+        func rollback() {
+            if let current {
+                let restore = paths.policy.deletingLastPathComponent()
+                    .appending(path: ".policy-restore-\(UUID().uuidString).tmp")
+                defer { try? PrivateFile.remove(restore) }
+                if (try? PrivateFile.write(current, to: restore)) != nil {
+                    _ = try? PolicyCommand.use(paths, file: restore, home: home)
+                }
+            } else {
+                try? PrivateFile.remove(paths.policy)
+            }
+        }
+        guard let saved = try? PrivateFile.readPolicy(paths.policy),
+            let savedPolicy = try? Policy(data: saved, home: home),
+            PolicyEditorModel.diffLines(from: draft.policy, to: savedPolicy).isEmpty
+        else {
+            rollback()
+            throw CommandError(
+                "The saved policy did not match the draft, so the previous policy was restored.")
+        }
+    }
+
+    /// Writes the draft beside the policy and loads it with the CLI's own loader.
+    /// With `keepFile` false the temp file is removed again before returning (check
+    /// path); the apply path keeps it until `PolicyCommand.use` has read it.
+    private static func parsedDraft(
+        _ text: String, paths: CoralPaths, home: String, keepFile: Bool = false
+    ) throws -> (file: URL, policy: Policy) {
+        let file = paths.policy.deletingLastPathComponent()
+            .appending(path: ".policy-draft-\(UUID().uuidString).tmp")
+        try PrivateFile.write(Data(text.utf8), to: file)
+        defer {
+            if !keepFile { try? PrivateFile.remove(file) }
+        }
+        do {
+            let policy = try CommandSupport.loadPolicy(at: file, home: home)
+            return (file, policy)
+        } catch {
+            if keepFile { try? PrivateFile.remove(file) }
+            throw error
+        }
+    }
+}
+
 /// One read of everything Permissions & Health shows: the typed status report behind
 /// `coral status --json`, read the same way Overview reads it.
 public struct HealthSnapshot: Sendable {
