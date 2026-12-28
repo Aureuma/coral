@@ -74,8 +74,10 @@ public struct RulesView: View {
         }
         .onChange(of: displayedRows.map(\.id)) { _, _ in syncSelection() }
         .onChange(of: selectionID) { _, newSelection in
-            showsPolicyFacts = false
-            if let newSelection, !displayedRows.contains(where: { $0.id == newSelection }) {
+            guard let newSelection else { return }
+            if displayedRows.contains(where: { $0.id == newSelection }) {
+                showsPolicyFacts = false
+            } else {
                 selectionID = displayedRows.first?.id
             }
         }
