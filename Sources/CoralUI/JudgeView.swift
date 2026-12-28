@@ -213,6 +213,11 @@ public struct JudgeView: View {
             fact(
                 "When nothing decides",
                 policy.onUndecided == .leave ? "leave" : "allow_all")
+            Button("Edit Policy…") { store.showPolicyEditor = true }
+                .buttonStyle(.glass)
+                .controlSize(.small)
+                .help("Open the policy file as plain text")
+                .accessibilityLabel("Edit Policy")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

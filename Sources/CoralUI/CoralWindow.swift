@@ -51,6 +51,9 @@ public struct CoralWindow: View {
         }
         .frame(minWidth: 760, minHeight: 500)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
+        .sheet(isPresented: $store.showPolicyEditor) {
+            PolicyEditorView(store: store)
+        }
     }
 
     @ViewBuilder

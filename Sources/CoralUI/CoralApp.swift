@@ -47,6 +47,10 @@ struct CoralCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        CommandGroup(after: .saveItem) {
+            Button("Edit Policy…") { store.showPolicyEditor = true }
+                .help("Edit the policy file as plain text")
+        }
         CommandGroup(replacing: .appInfo) {
             Button("About Coral") { openWindow(id: "about") }
         }

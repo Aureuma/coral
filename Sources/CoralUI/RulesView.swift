@@ -109,7 +109,10 @@ public struct RulesView: View {
             HStack(spacing: 8) {
                 searchField.frame(width: 260)
                 if segment == .lulu { createdToggle }
-                if segment == .policy { policyDetailsButton(layout) }
+                if segment == .policy {
+                    policyDetailsButton(layout)
+                    editPolicyButton
+                }
                 if searchActive { clearSearchButton }
                 Spacer()
             }
@@ -121,10 +124,21 @@ public struct RulesView: View {
                 }
                 HStack(spacing: 8) {
                     if segment == .lulu { createdToggle }
-                    if segment == .policy { policyDetailsButton(layout) }
+                    if segment == .policy {
+                        policyDetailsButton(layout)
+                        editPolicyButton
+                    }
                 }
             }
         }
+    }
+
+    private var editPolicyButton: some View {
+        Button("Edit Policy…") { store.showPolicyEditor = true }
+            .buttonStyle(.glass)
+            .controlSize(.small)
+            .help("Open the policy file as plain text")
+            .accessibilityLabel("Edit Policy")
     }
 
     private func policyDetailsButton(_ layout: ActivityLayout) -> some View {

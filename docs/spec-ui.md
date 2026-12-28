@@ -211,6 +211,23 @@ browser with their addresses always shown copyable beside them, and About Coral 
 the standard About window. No shell ever runs from this screen, and installs never
 happen from the UI.
 
+## Policy editor
+
+Edit Policy… (File menu, Judge facts card, Rules Policy segment) opens the policy file
+as a plain-text draft in a sheet, loaded through the same reader `coral policy check`
+uses. With no file yet the draft starts from the starter template and Apply creates it.
+Check validates the exact current draft with that parser and shows its summary lines,
+entry numbers and warnings; any edit clears the check. Apply first reviews the parsed
+difference (judge program/model/fallback, timeout, undecided rule, statement, shared
+hosts, cutoffs, entry counts) with the warning that the listener can reconsider alerts
+immediately, then saves only through `PolicyCommand.use` after comparing the on-disk
+bytes with the loaded ones — a file changed elsewhere is a conflict that keeps the draft
+and offers Reload. After the save the file is reparsed and compared field by field with
+the draft; a mismatch restores the previous bytes. The numbered backup `PolicyCommand.use`
+keeps is the same one the CLI keeps. Cancel and Revert ask before discarding edits;
+Escape asks too. Judge choices edited here and in the Judge screen write the same file
+through the same validated path, each save keeping its backup.
+
 ## Acceptance cases
 
 Launch (`LaunchRouteTests`): UI-LR-1 any argument is the command line; UI-LR-2 a bare
@@ -271,3 +288,10 @@ and Homebrew mismatches each warn with both versions; UI-UP-3 missing Homebrew c
 own sentence without a mismatch warning, missing installed reads Not found; UI-UP-4 update
 commands and explanation and the five guide links stay exact. Version states, links, About
 cross-link, narrow and keyboard behavior are drive-verified (see qa log).
+Policy editor (`PolicyEditorTests`): UI-PE-1 parsed diff lines for judge, undecided, statement
+and entry changes, empty when parses agree; UI-PE-2 live client against temp paths (missing
+loads starter, check parses, apply writes with numbered backup and reparses, invalid draft
+and stale expected bytes refused with file unchanged, unparseable disk file loads its text
+with the problem named); UI-PE-3 store lifecycle (load seeds, edit clears check, apply
+reloads clean, failed apply keeps draft, discard restores). Editor sheet, conflict reload,
+narrow and keyboard behavior are drive-verified (see qa log).
