@@ -10,7 +10,7 @@ Success means:
 - Coral never presses without the checks below, and stops itself when a result does not match what it meant to do.
 - For one ordinary alert that nobody is touching, the button is pressed within 2 seconds when the policy decides and within the policy judge wait once sent (7 seconds when no policy judge timeout is set) plus at most 40 seconds queued behind other requests when the judge is asked. Many alerts at once are measured separately. A press that waits for confirmation delays no decision, and delays other presses by at most its confirmation time; an unconfirmed Allow or Block for a running program stops Coral.
 
-Out of scope: reviewing LuLu's passive-mode blocks, editing or replacing LuLu's rules file, restarting LuLu, a root helper, a menu bar app or settings window, an App Store version, Intel Macs, macOS before 27.
+Out of scope: reviewing LuLu's passive-mode blocks, editing or replacing LuLu's rules file, restarting LuLu, a root helper, a menu bar app, an App Store version, Intel Macs, macOS before 27. In scope: the settings window in the same app (Overview, Activity, Rules, Judge, Permissions & Health, Updates & Help, and the policy editor).
 
 ## 0. Safety rules
 
