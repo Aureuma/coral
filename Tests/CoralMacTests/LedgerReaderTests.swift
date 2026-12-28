@@ -104,6 +104,32 @@ private func decision(
         #expect(try Data(contentsOf: file) == before)
     }
 
+    @Test("owner choices read back in entry order with their expiries, and nothing else")
+    func ownerChoicesRead() throws {
+        let folder = try TemporaryFolder()
+        let file = folder.url.appending(path: "data/coral.db")
+        var expiring = rule(host: "blocked.example.com")
+        expiring.expiration = 1_700_000_000
+        do {
+            let ledger = try Ledger(file)
+            _ = try ledger.record(rule(host: "judged.example.com"), decision(), at: start)
+            _ = try ledger.record(
+                expiring, Decision(verdict: .block, source: .owner, reason: "mine"), at: start)
+            _ = try ledger.record(
+                rule(host: "allowed.example.com"),
+                Decision(verdict: .allow, source: .owner, reason: "mine too"), at: start)
+        }
+
+        let choices = try LedgerReader.ownerChoices(at: file)
+
+        #expect(choices.count == 2)
+        #expect(choices.first?.action == .block)
+        #expect(choices.first?.host == "blocked.example.com")
+        #expect(choices.first?.expiration == 1_700_000_000)
+        #expect(choices.last?.action == .allow)
+        #expect(choices.last?.host == "allowed.example.com")
+    }
+
     @Test("a ledger from before coral_rules still gives its applied rule ids")
     func beforeCoralRulesTable() throws {
         let folder = try TemporaryFolder()

@@ -46,6 +46,9 @@ public enum HostPattern: Hashable, Sendable {
 public struct PathPattern: Hashable, Sendable {
     /// nil for an entry that can never match: relative, containing `..`, or without components.
     let components: [String]?
+
+    /// The path as written, with `~` already expanded; nil when it can never match.
+    public var shownPath: String? { components.map { "/" + $0.joined(separator: "/") } }
 }
 
 public struct PolicyEntry: Hashable, Sendable {

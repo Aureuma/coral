@@ -195,4 +195,16 @@ private let broken: [(String, String)] = [
         store.load(Data([0xff]))
         #expect(store.actingPolicy == nil && store.status.fingerprint == "" && store.status.problem != nil)
     }
+
+    @Test func programPatternsShowTheirExpandedPaths() throws {
+        let policy = try load(
+            allow(
+                "programs = [\"/Applications/Acme.app\", \"~/Projects/app-*/\"]\nhosts = [\"code.example\"]")
+                + "\n" + block("programs = [\"relative/nope\"]\nhosts = [\"a.example\"]"))
+        #expect(
+            policy.allow.first?.programs.map(\.shownPath) == [
+                "/Applications/Acme.app", "/Users/ada/Projects/app-*",
+            ])
+        #expect(policy.block.first?.programs.first?.shownPath == nil)
+    }
 }

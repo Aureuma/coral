@@ -51,6 +51,23 @@ public enum LedgerReader {
         } ?? []
     }
 
+    /// The owner's recorded choices, in entry order, as `Ledger.ownerChoices` reads them.
+    /// A missing ledger reads as no choices.
+    public static func ownerChoices(at database: URL) throws -> [OwnerChoice] {
+        try withDatabase(at: database) { db in
+            let sql = """
+                SELECT identity_key, identity_path, identity_host, identity_port, verdict, rule_json FROM entries
+                WHERE source = 'owner' AND verdict IN ('allow', 'block') ORDER BY id
+                """
+            return try db.rows(sql) { row in
+                OwnerChoice(
+                    key: row.text(0), path: row.text(1), host: row.text(2), port: row.text(3),
+                    action: row.text(4) == "allow" ? .allow : .block,
+                    expiration: try Ledger.value(StoredRule.self, row.text(5)).rule.expiration)
+            }
+        } ?? []
+    }
+
     /// Runs `work` on a read-only connection, or returns nil when there is no ledger file.
     private static func withDatabase<Result>(
         at database: URL, _ work: (Database) throws -> Result
