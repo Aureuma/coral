@@ -12,6 +12,7 @@ public struct RulesView: View {
     @State private var createdByCoralOnly = false
     @State private var selectionID: String?
     @State private var expandedIDs: Set<String> = []
+    @State private var showsPolicyFacts = false
     @State private var sheetPresented = false
     @FocusState private var searchFocused: Bool
 
@@ -61,15 +62,23 @@ public struct RulesView: View {
             .labelsHidden()
             .accessibilityLabel("Rules source")
             countsLine
-            searchRow(wide: layout.wideTable)
+            searchRow(layout)
             content(layout)
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: segment) { _, _ in
             if segment != .lulu { createdByCoralOnly = false }
+            showsPolicyFacts = false
+            if let first = displayedGroups.first { expandedIDs = [first.id] }
         }
         .onChange(of: displayedRows.map(\.id)) { _, _ in syncSelection() }
+        .onChange(of: selectionID) { _, newSelection in
+            showsPolicyFacts = false
+            if let newSelection, !displayedRows.contains(where: { $0.id == newSelection }) {
+                selectionID = displayedRows.first?.id
+            }
+        }
     }
 
     private var countsLine: some View {
@@ -93,11 +102,12 @@ public struct RulesView: View {
     }
 
     @ViewBuilder
-    private func searchRow(wide: Bool) -> some View {
-        if wide {
+    private func searchRow(_ layout: ActivityLayout) -> some View {
+        if layout.wideTable {
             HStack(spacing: 8) {
                 searchField.frame(width: 260)
                 if segment == .lulu { createdToggle }
+                if segment == .policy { policyDetailsButton(layout) }
                 if searchActive { clearSearchButton }
                 Spacer()
             }
@@ -107,9 +117,23 @@ public struct RulesView: View {
                     searchField
                     if searchActive { clearSearchButton }
                 }
-                if segment == .lulu { createdToggle }
+                HStack(spacing: 8) {
+                    if segment == .lulu { createdToggle }
+                    if segment == .policy { policyDetailsButton(layout) }
+                }
             }
         }
+    }
+
+    private func policyDetailsButton(_ layout: ActivityLayout) -> some View {
+        Button("Policy details") {
+            showsPolicyFacts.toggle()
+            if showsPolicyFacts, !layout.inlineInspector { sheetPresented = true }
+        }
+        .buttonStyle(.glass)
+        .controlSize(.small)
+        .help("Show the policy statement, cutoffs and warnings")
+        .accessibilityLabel("Policy details")
     }
 
     private var searchField: some View {
@@ -403,7 +427,9 @@ public struct RulesView: View {
 
     @ViewBuilder
     private var inspectorPane: some View {
-        if let snapshot = store.rules, let content = inspectorContent(snapshot) {
+        if segment == .policy, showsPolicyFacts, let policy = store.rules?.policy {
+            ScrollView { PolicyFactsView(policy: policy) }
+        } else if let snapshot = store.rules, let content = inspectorContent(snapshot) {
             switch content {
             case .policy(let detail):
                 RulesInspector(content: .policy(detail))
