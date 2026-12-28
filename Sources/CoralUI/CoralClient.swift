@@ -319,6 +319,43 @@ public struct LiveJudgeClient: JudgeReading {
     }
 }
 
+/// The three versions Updates & Help shows, read without installing or checking
+/// anything online: the running version from the one version source, the installed
+/// bundle's version, and the Homebrew copy's version from its keg path.
+public struct HelpSnapshot: Sendable {
+    public var running: String
+    public var installed: String?
+    public var homebrew: String?
+
+    public init(running: String, installed: String?, homebrew: String?) {
+        self.running = running
+        self.installed = installed
+        self.homebrew = homebrew
+    }
+}
+
+/// The typed operation Updates & Help calls. There is no update check to poll and no
+/// install action: the screen only reads versions already on this Mac.
+public protocol HelpReading: Sendable {
+    func snapshot() async throws -> HelpSnapshot
+}
+
+/// The real Help client: filesystem reads only, through the same bundle and Homebrew
+/// copy readers `coral install` uses.
+public struct LiveHelpClient: HelpReading {
+    public init() {}
+
+    public func snapshot() async throws -> HelpSnapshot {
+        try await Task.detached(priority: .utility) {
+            let context = try CommandContext.build(dataDirectory: nil)
+            return HelpSnapshot(
+                running: CoralVersion.current,
+                installed: InstalledApp(bundle: context.layout.app)?.version,
+                homebrew: HomebrewCopy.find()?.version)
+        }.value
+    }
+}
+
 /// One read of everything Permissions & Health shows: the typed status report behind
 /// `coral status --json`, read the same way Overview reads it.
 public struct HealthSnapshot: Sendable {

@@ -54,17 +54,21 @@ public final class CoralStore {
     public var doctorResult: DoctorResult?
     public private(set) var doctorRunning = false
     public var doctorProblem: String?
+    /// The last Updates & Help version read.
+    public var help: HelpSnapshot?
 
     private let client: any OverviewReading
     private let activityClient: any ActivityReading
     private let rulesClient: any RulesReading
     private let judgeClient: any JudgeReading
     private let healthClient: any HealthReading
+    private let helpClient: any HelpReading
     private var generation = 0
     private var activityGeneration = 0
     private var rulesGeneration = 0
     private var judgeGeneration = 0
     private var healthGeneration = 0
+    private var helpGeneration = 0
     private var judgeDraftLoaded = false
     private var judgeTestTask: Task<Void, Never>?
     private var doctorTask: Task<Void, Never>?
@@ -76,13 +80,15 @@ public final class CoralStore {
         activityClient: any ActivityReading = LiveActivityClient(),
         rulesClient: any RulesReading = LiveRulesClient(),
         judgeClient: any JudgeReading = LiveJudgeClient(),
-        healthClient: any HealthReading = LiveHealthClient()
+        healthClient: any HealthReading = LiveHealthClient(),
+        helpClient: any HelpReading = LiveHelpClient()
     ) {
         self.client = client
         self.activityClient = activityClient
         self.rulesClient = rulesClient
         self.judgeClient = judgeClient
         self.healthClient = healthClient
+        self.helpClient = helpClient
     }
 
     /// Whether the draft choices differ from the saved ones.
@@ -179,13 +185,28 @@ public final class CoralStore {
         }
     }
 
-    /// Refreshes Overview, Activity, Rules, Judge and Health together, for the window Refresh actions.
+    /// Refreshes every section together, for the window Refresh actions.
     public func refreshAll() async {
         await refresh()
         await refreshActivity()
         await refreshRules()
         await refreshJudge()
         await refreshHealth()
+        await refreshHelp()
+    }
+
+    /// Reads the three versions Updates & Help shows, coalesced by generation.
+    public func refreshHelp() async {
+        helpGeneration += 1
+        let mine = helpGeneration
+        do {
+            let fresh = try await helpClient.snapshot()
+            guard mine == helpGeneration else { return }
+            help = fresh
+        } catch {
+            guard mine == helpGeneration else { return }
+            loadError = "\(error)"
+        }
     }
 
     /// Reads the status report Permissions & Health shows, coalesced by generation.
