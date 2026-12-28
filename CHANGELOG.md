@@ -1,6 +1,6 @@
 # Changelog
 
-## [v0.3.0] - 2026-12-26
+## [v0.4.0] - 2026-12-28
 
 ### Added
 
@@ -17,12 +17,14 @@
 - `coral listen on` now says what would keep Coral from answering, and points to `coral doctor` for the full check.
 - The judge follows the timeout in your policy, counted from when a request is sent. Requests queued behind others are still sent and answered.
 - The judge asks the model you have set in omp, or the chat model your policy names, and asks the optional second model (`fallback_model`) once inside the same wait only when the first answer fails outright.
+- Judge, saved-score and fallback decisions now press a rule for the process lifetime instead of a 23-hour or 1-hour expiry. Policy and owner decisions keep their own durations.
 
 ### Fixed
 
 - `coral install` refuses a second install while one is already running, refuses a backup that is not a signed Coral app, notices a dangling link at the app path before changing anything, and puts the old app back if registering the new background job fails. With `--no-link`, the `coral` link is left alone.
 - `coral status` and `coral doctor` say each fact once. A missing LuLu permission shows when it was lost only after a real loss, and old policy keys are reported as a hint, not a problem.
 - The judge-outage notice is sent only while Coral is switched on.
+- The listener no longer retained LuLu's rules file on every read: a busy listener read it about fifty times per press and grew until the watchdog ended it. Coral now reads it in chunks.
 
 ### Security
 

@@ -69,7 +69,7 @@ Run `coral policy check` after editing. [The policy guide](docs/policy.md) has e
 - It is young software, made for LuLu 4.6.0 on macOS 27.3. A newer LuLu may change its alert window.
 
 The 24-hour unattended run and the locked-screen test have not been done on a real Mac
-([what else is not yet proven](docs/releases/v0.3.0.md#not-yet-proven-on-a-real-mac)).
+([what else is not yet proven](docs/releases/v0.4.0.md#not-yet-proven-on-a-real-mac)).
 
 ## What leaves your Mac
 

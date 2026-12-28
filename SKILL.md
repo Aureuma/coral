@@ -144,7 +144,7 @@ Read the file from a released tag, then copy it into your agent's skill director
 named `coral`. Set `skills` to that directory.
 
 ```sh
-git clone --depth 1 --branch v0.3.0 https://github.com/Aureuma/coral.git coral-v0.3.0
-less coral-v0.3.0/SKILL.md
-mkdir -p "$skills/coral" && cp coral-v0.3.0/SKILL.md "$skills/coral/SKILL.md"
+git clone --depth 1 --branch v0.4.0 https://github.com/Aureuma/coral.git coral-v0.4.0
+less coral-v0.4.0/SKILL.md
+mkdir -p "$skills/coral" && cp coral-v0.4.0/SKILL.md "$skills/coral/SKILL.md"
 ```
