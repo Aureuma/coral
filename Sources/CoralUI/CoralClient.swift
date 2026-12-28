@@ -241,3 +241,80 @@ public struct LiveRulesClient: RulesReading {
         }.value
     }
 }
+
+/// One read of the Judge screen's facts: the loaded policy (or why it does not load) and
+/// whether the listener last reported a judge outage.
+public struct JudgeSnapshot: Sendable {
+    public var policy: Policy?
+    public var policyProblem: String?
+    /// When the fresh listener report says the judge became unreachable.
+    public var judgeDownSince: Date?
+    public var judgeError: String?
+
+    public init() {}
+}
+
+/// The typed operations Judge calls. Applying a draft goes through `JudgePolicyEdit` and
+/// `PolicyCommand.use`, the same validated replacement `coral policy use` performs.
+public protocol JudgeReading: Sendable {
+    func snapshot() async throws -> JudgeSnapshot
+    func catalog(omp: String) async throws -> [CatalogModel]
+    func probe(settings: JudgeSettings) async throws -> JudgeProbeResult
+    func apply(model: String, fallback: String?) async throws
+}
+
+/// The real Judge client. Nothing here presses, decides or writes anywhere but the one
+/// validated policy replacement on Apply.
+public struct LiveJudgeClient: JudgeReading {
+    public init() {}
+
+    public func snapshot() async throws -> JudgeSnapshot {
+        try await Task.detached(priority: .utility) {
+            let context = try CommandContext.build(dataDirectory: nil)
+            var snapshot = JudgeSnapshot()
+            do {
+                snapshot.policy = try CommandSupport.loadPolicy(
+                    at: context.paths.policy, home: context.home)
+            } catch {
+                snapshot.policyProblem = DisplayText.clean("\(error)")
+            }
+            if let status = try? ListenStatus.load(from: context.paths.status),
+                !status.isStale(at: Date()), let down = status.judgeDownSince
+            {
+                snapshot.judgeDownSince = Date(timeIntervalSince1970: TimeInterval(down))
+                snapshot.judgeError = status.judgeError.map { DisplayText.clean($0) }
+            }
+            return snapshot
+        }.value
+    }
+
+    public func catalog(omp: String) async throws -> [CatalogModel] {
+        try await ModelCatalog.load(omp: omp)
+    }
+
+    public func probe(settings: JudgeSettings) async throws -> JudgeProbeResult {
+        try await JudgeProbe.test(settings: settings)
+    }
+
+    public func apply(model: String, fallback: String?) async throws {
+        try await Task.detached(priority: .utility) {
+            let context = try CommandContext.build(dataDirectory: nil)
+            let paths = context.paths
+            guard let current = try PrivateFile.readPolicy(paths.policy) else {
+                throw CommandSupport.missingPolicy(at: paths.policy)
+            }
+            let patched: Data
+            do {
+                patched = try JudgePolicyEdit.patch(
+                    data: current, home: context.home, model: model, fallback: fallback)
+            } catch let error as PolicyError {
+                throw CommandError(DisplayText.clean(error.description))
+            }
+            let draft = paths.policy.deletingLastPathComponent()
+                .appending(path: ".judge-draft-\(UUID().uuidString).tmp")
+            defer { try? PrivateFile.remove(draft) }
+            try PrivateFile.write(patched, to: draft)
+            _ = try PolicyCommand.use(paths, file: draft, home: context.home)
+        }.value
+    }
+}

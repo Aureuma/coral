@@ -1,4 +1,4 @@
 /// The only source of the version. Every commit raises the last number.
 public enum CoralVersion {
-    public static let current = "0.4.20"
+    public static let current = "0.4.21"
 }

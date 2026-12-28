@@ -1,6 +1,16 @@
 import CoralCore
+import CoralMac
 import Foundation
 import Observation
+
+/// Where a Judge Test Question stands. Results belong to the choices they tested and
+/// clear as soon as the draft edits.
+public enum JudgeTestState: Equatable, Sendable {
+    case idle
+    case running
+    case done(JudgeProbeResult)
+    case failed(String)
+}
 
 /// Window state: the section, the last Overview snapshot and switch work. Refreshes are
 /// coalesced by generation, so a slow read never overwrites a newer one.
@@ -27,23 +37,46 @@ public final class CoralStore {
     public private(set) var rulesLoading = false
     /// An Activity row another screen asked to show, consumed by Activity on appear.
     public var pendingActivityJump: ActivityJump?
+    /// The last Judge read and its draft choices. The draft lives here so leaving and
+    /// returning keeps it; only Apply writes it, Revert restores the saved choices.
+    public var judge: JudgeSnapshot?
+    public var judgeDraftModel = ""
+    public var judgeDraftFallback: String?
+    public private(set) var judgeCatalog: [CatalogModel] = []
+    public private(set) var judgeCatalogLoading = false
+    public var judgeCatalogProblem: String?
+    public var judgeTest: JudgeTestState = .idle
+    public var judgeApplyProblem: String?
+    public private(set) var judgeApplyBusy = false
 
     private let client: any OverviewReading
     private let activityClient: any ActivityReading
     private let rulesClient: any RulesReading
+    private let judgeClient: any JudgeReading
     private var generation = 0
     private var activityGeneration = 0
     private var rulesGeneration = 0
+    private var judgeGeneration = 0
+    private var judgeDraftLoaded = false
+    private var judgeTestTask: Task<Void, Never>?
     private var historyInFlight: Set<Int64> = []
 
     public init(
         client: any OverviewReading = LiveOverviewClient(),
         activityClient: any ActivityReading = LiveActivityClient(),
-        rulesClient: any RulesReading = LiveRulesClient()
+        rulesClient: any RulesReading = LiveRulesClient(),
+        judgeClient: any JudgeReading = LiveJudgeClient()
     ) {
         self.client = client
         self.activityClient = activityClient
         self.rulesClient = rulesClient
+        self.judgeClient = judgeClient
+    }
+
+    /// Whether the draft choices differ from the saved ones.
+    public var judgeDirty: Bool {
+        guard judgeDraftLoaded, let saved = judge?.policy?.judge else { return false }
+        return judgeDraftModel != saved.model || judgeDraftFallback != saved.fallbackModel
     }
 
     public var presentation: OverviewPresentation {
@@ -134,11 +167,107 @@ public final class CoralStore {
         }
     }
 
-    /// Refreshes Overview, Activity and Rules together, for the window Refresh actions.
+    /// Refreshes Overview, Activity, Rules and Judge together, for the window Refresh actions.
     public func refreshAll() async {
         await refresh()
         await refreshActivity()
         await refreshRules()
+        await refreshJudge()
+    }
+
+    /// Reads the judge facts, seeding the draft from the saved choices on first load.
+    /// Later refreshes never overwrite an edited draft.
+    public func refreshJudge() async {
+        judgeGeneration += 1
+        let mine = judgeGeneration
+        do {
+            let fresh = try await judgeClient.snapshot()
+            guard mine == judgeGeneration else { return }
+            judge = fresh
+            if !judgeDraftLoaded, let saved = fresh.policy?.judge {
+                judgeDraftModel = saved.model
+                judgeDraftFallback = saved.fallbackModel
+                judgeDraftLoaded = true
+            }
+        } catch {
+            guard mine == judgeGeneration else { return }
+            loadError = "\(error)"
+        }
+    }
+
+    /// Loads the configured judge program's model catalog. Selections stay as they are
+    /// whatever happens; a failure is kept for the screen to explain.
+    public func loadJudgeCatalog() async {
+        guard let omp = judge?.policy?.judge.omp, !judgeCatalogLoading else { return }
+        judgeCatalogLoading = true
+        defer { judgeCatalogLoading = false }
+        do {
+            judgeCatalog = try await judgeClient.catalog(omp: omp)
+            judgeCatalogProblem = nil
+        } catch {
+            judgeCatalogProblem = "\(error)"
+        }
+    }
+
+    /// Edits the draft choices. Any test result belongs to the old choices, so it clears.
+    public func setJudgeDraft(model: String, fallback: String?) {
+        judgeDraftModel = model
+        judgeDraftFallback = fallback
+        judgeTest = .idle
+        judgeApplyProblem = nil
+    }
+
+    /// Restores the saved choices into the draft and clears any test result.
+    public func revertJudgeDraft() {
+        guard let saved = judge?.policy?.judge else { return }
+        judgeDraftModel = saved.model
+        judgeDraftFallback = saved.fallbackModel
+        judgeTest = .idle
+        judgeApplyProblem = nil
+    }
+
+    /// Runs one Test Question with the draft choices through the probe. Cancellable;
+    /// cancelling returns to idle without a result.
+    public func runJudgeTest() {
+        guard judgeTest != .running, let saved = judge?.policy?.judge else { return }
+        var settings = saved
+        settings.model = judgeDraftModel
+        settings.fallbackModel = judgeDraftFallback
+        judgeTest = .running
+        judgeTestTask = Task { [judgeClient] in
+            do {
+                let result = try await judgeClient.probe(settings: settings)
+                guard !Task.isCancelled else { return }
+                judgeTest = .done(result)
+            } catch is CancellationError {
+                judgeTest = .idle
+            } catch {
+                judgeTest = .failed("\(error)")
+            }
+        }
+    }
+
+    /// Cancels a running Test Question.
+    public func cancelJudgeTest() {
+        judgeTestTask?.cancel()
+        judgeTestTask = nil
+        if judgeTest == .running { judgeTest = .idle }
+    }
+
+    /// Writes the draft choices through the validated policy replacement, then reloads
+    /// the saved ones. On failure the draft stays for the owner to adjust or revert.
+    public func applyJudge() async {
+        guard judgeDirty, !judgeApplyBusy else { return }
+        judgeApplyBusy = true
+        defer { judgeApplyBusy = false }
+        do {
+            try await judgeClient.apply(model: judgeDraftModel, fallback: judgeDraftFallback)
+            judgeDraftLoaded = false
+            judgeApplyProblem = nil
+            await refreshJudge()
+        } catch {
+            judgeApplyProblem = "\(error)"
+        }
     }
 
     /// Reads everything Rules shows, coalesced by generation like the other refreshes.
