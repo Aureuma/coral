@@ -1,8 +1,8 @@
 # UI spec (first slice)
 
 The window is the same locally signed `coral` app the listener runs in. This slice ships
-the launch boundary, the Overview section and Activity; Rules, Judge, Permissions & Health
-and Updates & Help follow in that order and are placeholders until they land.
+the launch boundary, Overview, Activity and Rules; Judge, Permissions & Health and
+Updates & Help follow in that order and are placeholders until they land.
 
 ## Launch route
 
@@ -116,6 +116,35 @@ Overview's missing LuLu access is a dedicated banner (not only a problem row): t
 fresh-report `missing` word shows its own card with the fix and a button to
 Permissions & Health, and blocks turning on.
 
+## Rules
+
+Rules (`RulesView`, `RulesInspector`, `RulesModel`) is read-only in this slice: it edits
+no policy file, ledger or LuLu rule. Changes stay in LuLu (LuLu > Rules > Show) and in
+`coral policy` in a terminal. The Policy segment reads the policy file through the same
+loader the commands use, grouped in a `List` of disclosure groups by program key and
+path, never merging paths because names match: general entries under All programs,
+signer-only entries under their signer, named entries under each program path they name
+repeated with the same tier index, with priority allows first within a group, then blocks,
+then allows, each in file order. Rows show reason, host patterns, ports and flags
+(priority, any-host, expiry); the inspector adds statement paths, signer constraints,
+bundle IDs and require-signer. With no policy entry selected, the inspector shows Policy
+details: statement, `on_undecided`, shared hosts, about texts, cutoffs, old keys and
+entry warnings, plus the decision-order link.
+
+Owner decisions read the ledger read-only (`LedgerReader.ownerChoices`, the ledger query
+without opening for writing), grouped by program, labeled owner blocks `person.fill` red
+Block and owner allows `person.fill` green Allow, expired marked, shown even when LuLu
+no longer holds a matching rule (the inspector says whether it still does). LuLu reads
+`rules.plist` read-only through `LuLuRulesFile`, grouped by key and path with type, scope
+and match in the inspector alongside disabled, temporary, expired and unknown-lifetime
+states. Attribution reuses the `coralRuleIDs` query and `RulesArchive.ownerChoices`:
+only an enabled, unexpired Coral rule with no unresolved lifetime is marked Created by
+Coral (filterable), missing attribution data reads Unknown, and a rule links to its
+recorded event in Activity by exact UUID only. One search field filters the segment by
+program or endpoint. An unreadable source shows its error with Retry, never an empty
+success; an empty source says which source has no entries. The inspector trails at
+740 pt of detail width and sheets below it, like Activity.
+
 ## Acceptance cases
 
 Launch (`LaunchRouteTests`): UI-LR-1 any argument is the command line; UI-LR-2 a bare
@@ -149,3 +178,11 @@ selection restores by stable id. UI-OV-3 also covers the dedicated missing-acces
 banner text. The read-only ledger itself is covered by `LedgerReaderTests` (UI-LR-5:
 ordered entries and history, missing reads empty without creating, damaged throws,
 reads change nothing, pre-`coral_rules` ledgers still read).
+Rules (`RulesModelTests`, `LedgerReaderTests`): UI-RU-1 policy grouping (general, signer-only,
+per-program repetition with tier index, priority order, never-match paths); UI-RU-2 policy
+details and facts (hosts, ports, signer, bundle IDs, expiry, statement, shared hosts, about,
+cutoffs, old keys, warnings); UI-RU-3 owner labels, grouping, expiry marking and LuLu-presence
+detail; UI-RU-4 LuLu grouping by key+path and attribution matrix (active Coral only, inactive
+reasons, owner labels, unknown without attribution data); UI-RU-5 segment search; UI-RU-6
+Activity jumps by exact UUID (recent first, empty never); UI-RU-7 read-only owner choices
+through `LedgerReader` (order, expiries, missing reads empty).

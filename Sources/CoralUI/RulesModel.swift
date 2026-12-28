@@ -358,6 +358,21 @@ public enum RulesModel {
             searchText: haystack)
     }
 
+    /// The detail for one policy row id, as built by `policyGroups`.
+    public static func policyDetail(forRowID id: String, in policy: Policy) -> PolicyRuleDetail? {
+        for (tierWord, entries) in [("Block", policy.block), ("Allow", policy.allow)] {
+            for (index, entry) in entries.enumerated() {
+                let detail = policyDetail(entry, tierWord: tierWord, index: index)
+                for target in targets(of: entry) {
+                    if policyRow(entry, tierWord: tierWord, index: index, targetKey: target.key).id == id {
+                        return detail
+                    }
+                }
+            }
+        }
+        return nil
+    }
+
     public static func policyDetail(
         _ entry: PolicyEntry, tierWord: String, index: Int
     ) -> PolicyRuleDetail {
@@ -519,6 +534,23 @@ public enum RulesModel {
         }
     }
 
+    /// The detail for one owner row id, as built by `ownerGroups`.
+    public static func ownerDetail(
+        forRowID id: String, in choices: [OwnerChoice], luluRules: [LuLuRule]?, now: Date
+    ) -> OwnerRuleDetail? {
+        var seen: [String: Int] = [:]
+        for choice in choices {
+            let base =
+                "owner-\(choice.key)-\(choice.path)-\(choice.host)-\(choice.port)-\(choice.action.rawValue)"
+            let occurrence = (seen[base] ?? 0) + 1
+            seen[base] = occurrence
+            if (occurrence > 1 ? "\(base)#\(occurrence)" : base) == id {
+                return ownerDetail(choice, luluRules: luluRules, now: now)
+            }
+        }
+        return nil
+    }
+
     public static func ownerDetail(
         _ choice: OwnerChoice, luluRules: [LuLuRule]?, now: Date
     ) -> OwnerRuleDetail {
@@ -600,6 +632,27 @@ public enum RulesModel {
                 "\(rule.key) \(rule.path) \(rule.name) \(rule.host) \(rule.endpointHost ?? "") "
                 + "\(rule.port) \(rule.uuid) \(DisplayText.signer(rule.signer)) "
                 + "\(rule.action.rawValue) \(attribution.word)".lowercased())
+    }
+
+    /// The detail for one LuLu row id, as built by `luluGroups`.
+    public static func luluDetail(
+        forRowID id: String, in rules: [LuLuRule], coralRuleIDs: Set<String>?,
+        ownerConnections: Set<OwnerConnection>?, now: Date
+    ) -> LuLuRuleDetail? {
+        var seen: [String: Int] = [:]
+        for rule in rules {
+            let base =
+                rule.uuid.isEmpty
+                ? "lulu-\(rule.key)-\(rule.path)-\(rule.host)-\(rule.port)-\(rule.action.rawValue)"
+                : "lulu-\(rule.uuid)"
+            let occurrence = (seen[base] ?? 0) + 1
+            seen[base] = occurrence
+            if (occurrence > 1 ? "\(base)#\(occurrence)" : base) == id {
+                return luluDetail(
+                    rule, coralRuleIDs: coralRuleIDs, ownerConnections: ownerConnections, now: now)
+            }
+        }
+        return nil
     }
 
     public static func luluDetail(
