@@ -1,8 +1,8 @@
 # UI spec (first slice)
 
 The window is the same locally signed `coral` app the listener runs in. This slice ships
-the launch boundary, Overview, Activity, Rules, Judge and Permissions & Health;
-Updates & Help follows and is a placeholder until it lands.
+the launch boundary and all six sections: Overview, Activity, Rules, Judge,
+Permissions & Health and Updates & Help.
 
 ## Launch route
 
@@ -197,6 +197,20 @@ then show problems first as plain findings with their fix, hints marked worth kn
 (never as passes), warnings, and a problem count. Cancelling a run keeps findings
 already shown, as does a failed re-run.
 
+## Updates & Help
+
+Updates & Help (`HelpView`, `HelpModel`) shows the running version (the one version
+source), the installed bundle version and the Homebrew copy version separately, read
+from this Mac only. A missing Homebrew copy reads "Homebrew copy not found."; absent
+installed reads "Not found"; a real difference between the running window and an
+available copy warns with both versions named. There is no update check and no polling:
+the update card explains that brew updates the command alone, then `coral install` from
+that command, quit first and reopen after, with the three commands copyable and a Copy
+button. Guide links (backup and update, policy, setup, security, releases) open in the
+browser with their addresses always shown copyable beside them, and About Coral opens
+the standard About window. No shell ever runs from this screen, and installs never
+happen from the UI.
+
 ## Acceptance cases
 
 Launch (`LaunchRouteTests`): UI-LR-1 any argument is the command line; UI-LR-2 a bare
@@ -252,3 +266,8 @@ state; UI-HE-3 step texts mirror `coral permission` (Generally, never LuLu-only,
 Accessibility note) and pane URLs; UI-HE-4 doctor ordering (problems first, stable) and store
 retention of findings across a failed re-run. Pane-open actions, diagnostics confirmation,
 narrow and keyboard behavior are drive-verified (see qa log).
+Updates & Help (`HelpModelTests`): UI-UP-1 matching versions show no warning; UI-UP-2 installed
+and Homebrew mismatches each warn with both versions; UI-UP-3 missing Homebrew copy reads its
+own sentence without a mismatch warning, missing installed reads Not found; UI-UP-4 update
+commands and explanation and the five guide links stay exact. Version states, links, About
+cross-link, narrow and keyboard behavior are drive-verified (see qa log).

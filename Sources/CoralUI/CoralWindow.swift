@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The one Coral window: a native sidebar of the six sections and one detail pane.
-/// Overview, Activity, Rules, Judge and Permissions & Health are wired to real data; Updates & Help follows.
+/// All six sections are wired to real data.
 public struct CoralWindow: View {
     @Bindable var store: CoralStore
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
@@ -67,27 +67,7 @@ public struct CoralWindow: View {
         case .health:
             HealthView(store: store)
         case .help:
-            ContentUnavailableView {
-                Label(store.section.title, systemImage: store.section.symbol)
-            } description: {
-                Text(placeholderText(for: store.section))
-            }
-        }
-    }
-
-    /// What a placeholder screen will hold, and the shortcut that selects it.
-    private func placeholderText(for section: CoralSection) -> String {
-        switch section {
-        case .rules:
-            "Policy entries, your owner decisions and LuLu's rules will appear here in the next slice. Shortcut: Command-3."
-        case .judge:
-            "Your judge model choice and a test question will appear here in the next slice. Shortcut: Command-4."
-        case .health:
-            "LuLu access, notifications and diagnostics will appear here in the next slice. Shortcut: Command-5."
-        case .help:
-            "Version, update steps and guide links will appear here in the next slice. Shortcut: Command-6."
-        case .overview, .activity:
-            ""
+            HelpView(store: store)
         }
     }
 }
