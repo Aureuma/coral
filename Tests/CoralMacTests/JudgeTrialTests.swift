@@ -27,13 +27,24 @@ private struct NoJudge: Judge {
     func prepare() async {}
 }
 
+/// Answers with blocking scores, for a case the judge must be asked about.
+private struct HighJudge: Judge {
+    func judge(_ queries: [JudgeQuery]) async -> [JudgeOutcome] {
+        queries.map {
+            _ in .scores(Scores(telemetry: 0.97, forbidden: 0.90, expected: 0.90, known: 0.90))
+        }
+    }
+
+    func prepare() async {}
+}
+
 private func trial(
     _ policy: Policy, path: String, signer: String? = nil,
-    verifier: SystemProgramVerifier = SystemProgramVerifier()
+    verifier: SystemProgramVerifier = SystemProgramVerifier(), judge: any Judge = NoJudge()
 ) async throws -> CommandOutput {
     try await JudgeCommand.run(
         cases: [JudgeCommandCase(path: path, host: "files.example.com", port: 22, signer: signer)],
-        policy: policy, judge: NoJudge(), json: false, now: Date(), home: "/home/tester",
+        policy: policy, judge: judge, json: false, now: Date(), home: "/home/tester",
         verifier: verifier)
 }
 
@@ -59,11 +70,19 @@ private func policy(_ entry: String) throws -> Policy {
         let context = Decide.Context(
             policy: policy, ownerChoices: [], saved: nil, nameQuery: nil, judgeProgram: nil,
             home: "/home/tester", now: Date())
-        guard case .decided(let decision) = Decide.decide(input, in: context) else { return nil }
+        var answer = Decide.decide(input, in: context)
+        if case .needsJudge = answer {
+            var judged = input
+            judged.judged = [
+                .scores(Scores(telemetry: 0.97, forbidden: 0.90, expected: 0.90, known: 0.90))
+            ]
+            answer = Decide.decide(judged, in: context)
+        }
+        guard case .decided(let decision) = answer else { return nil }
         return decision.verdict
     }
 
-    @Test(arguments: [("programs = [\"/bin/sleep\"]", Verdict.leave), ("signer = \"Apple\"", .allow)])
+    @Test(arguments: [("programs = [\"/bin/sleep\"]", Verdict.block), ("signer = \"Apple\"", .allow)])
     func signedProgramIsDecidedAsByTheListener(entry: String, expected: Verdict) async throws {
         let child = Process()
         child.executableURL = URL(filePath: "/bin/sleep")
@@ -84,7 +103,7 @@ private func policy(_ entry: String) throws -> Policy {
         #expect(await verifier.inspect(path: "/bin/sleep") == .program(running.program))
         let rules = try policy(entry)
         #expect(listenerVerdict(rules, running.program) == expected)
-        let output = try await trial(rules, path: "/bin/sleep", verifier: verifier)
+        let output = try await trial(rules, path: "/bin/sleep", verifier: verifier, judge: HighJudge())
         #expect(output.lines[0].contains("decision=\(expected.rawValue) "))
         #expect(output.lines[0].contains("identity=file signer=\"Apple\" bundle_id=- "))
         #expect(output.notes.isEmpty)

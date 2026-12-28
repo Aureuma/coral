@@ -475,29 +475,30 @@ private final class SimDriver: WindowDriver, @unchecked Sendable {
             return armed
         }
 
-        let program =
-            state.value.programsByPID[snapshot.pid]
-            ?? Program(key: snapshot.path, path: snapshot.path, name: snapshot.name, signer: .unsigned)
-        let pressWall = Int(clock.date.timeIntervalSince1970)
+        // Mirrors RuleComparison's identical-rule path, against the journal intent.
         let identicalEligible = Set(
             rules.snapshot().filter { rule in
-                // Mirrors RuleComparison.lasts for the intended duration.
+                guard let intent else { return false }
+                let endpoint = intent.endpoint
+                let shown =
+                    endpoint.shown == "unknown" ? endpoint.address ?? endpoint.shown : endpoint.shown
                 let lasts: Bool
-                switch duration {
+                switch intent.duration {
                 case .always:
                     lasts = rule.pid == nil && !rule.temporary && rule.expiration == nil
                 case .processLifetime:
-                    lasts = rule.pid == Int(snapshot.pid) && rule.temporary && rule.expiration == nil
+                    lasts = rule.pid != nil && rule.temporary && rule.expiration == nil
                 case .hours:
                     lasts = rule.pid == nil && rule.expiration != nil
                 case .once:
                     lasts = false
                 }
-                return rule.path == snapshot.path && rule.key == program.key
-                    && rule.host == snapshot.endpoint.shown
-                    && rule.port == String(snapshot.endpoint.port) && rule.action == action
-                    && rule.scope == 1 && !rule.disabled && rule.matchType == .exact && lasts
-                    && (pressWall - 120...pressWall + 600).contains(rule.created)
+                let pressed = intent.time.timeIntervalSince1970
+                return !rule.disabled && rule.path == intent.path
+                    && rule.key == intent.program?.key && rule.action == intent.action
+                    && rule.matchType == .exact && normalizedHost(rule.host) == normalizedHost(shown)
+                    && rule.port == String(endpoint.port) && rule.scope == 1 && lasts
+                    && (pressed - 120...pressed + 600).contains(Double(rule.created))
             }.map(\.uuid))
 
         var savedUUID: String?
