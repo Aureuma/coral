@@ -9,7 +9,7 @@ public enum PermissionCommand {
         + "rather than ask for broad access"
 
     /// The pane macOS 27 titles System & App Protection Override.
-    static let settings = URL(
+    public static let settings = URL(
         string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
             + "?Privacy_Accessibility")!
 

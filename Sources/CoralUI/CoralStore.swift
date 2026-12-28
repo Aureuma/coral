@@ -48,29 +48,41 @@ public final class CoralStore {
     public var judgeTest: JudgeTestState = .idle
     public var judgeApplyProblem: String?
     public private(set) var judgeApplyBusy = false
+    /// The last Health read and diagnostics run. A failed re-run keeps the findings
+    /// already shown and records why beside them.
+    public var health: HealthSnapshot?
+    public var doctorResult: DoctorResult?
+    public private(set) var doctorRunning = false
+    public var doctorProblem: String?
 
     private let client: any OverviewReading
     private let activityClient: any ActivityReading
     private let rulesClient: any RulesReading
     private let judgeClient: any JudgeReading
+    private let healthClient: any HealthReading
     private var generation = 0
     private var activityGeneration = 0
     private var rulesGeneration = 0
     private var judgeGeneration = 0
+    private var healthGeneration = 0
     private var judgeDraftLoaded = false
     private var judgeTestTask: Task<Void, Never>?
+    private var doctorTask: Task<Void, Never>?
+    private var doctorGeneration = 0
     private var historyInFlight: Set<Int64> = []
 
     public init(
         client: any OverviewReading = LiveOverviewClient(),
         activityClient: any ActivityReading = LiveActivityClient(),
         rulesClient: any RulesReading = LiveRulesClient(),
-        judgeClient: any JudgeReading = LiveJudgeClient()
+        judgeClient: any JudgeReading = LiveJudgeClient(),
+        healthClient: any HealthReading = LiveHealthClient()
     ) {
         self.client = client
         self.activityClient = activityClient
         self.rulesClient = rulesClient
         self.judgeClient = judgeClient
+        self.healthClient = healthClient
     }
 
     /// Whether the draft choices differ from the saved ones.
@@ -167,12 +179,58 @@ public final class CoralStore {
         }
     }
 
-    /// Refreshes Overview, Activity, Rules and Judge together, for the window Refresh actions.
+    /// Refreshes Overview, Activity, Rules, Judge and Health together, for the window Refresh actions.
     public func refreshAll() async {
         await refresh()
         await refreshActivity()
         await refreshRules()
         await refreshJudge()
+        await refreshHealth()
+    }
+
+    /// Reads the status report Permissions & Health shows, coalesced by generation.
+    public func refreshHealth() async {
+        healthGeneration += 1
+        let mine = healthGeneration
+        do {
+            let fresh = try await healthClient.snapshot()
+            guard mine == healthGeneration else { return }
+            health = fresh
+        } catch {
+            guard mine == healthGeneration else { return }
+            loadError = "\(error)"
+        }
+    }
+
+    /// Runs diagnostics once, on demand only. A failure keeps any findings already
+    /// shown and records why beside them.
+    public func runDoctor() {
+        guard !doctorRunning else { return }
+        doctorGeneration += 1
+        let mine = doctorGeneration
+        doctorRunning = true
+        doctorProblem = nil
+        doctorTask = Task { [healthClient] in
+            defer {
+                if mine == doctorGeneration { doctorRunning = false }
+            }
+            do {
+                let result = try await healthClient.runDoctor()
+                guard !Task.isCancelled else { return }
+                doctorResult = result
+            } catch is CancellationError {
+                // Cancelled: findings already shown stay shown.
+            } catch {
+                doctorProblem = "\(error)"
+            }
+        }
+    }
+
+    /// Cancels a running diagnostics pass.
+    public func cancelDoctor() {
+        doctorTask?.cancel()
+        doctorTask = nil
+        doctorRunning = false
     }
 
     /// Reads the judge facts, seeding the draft from the saved choices on first load.

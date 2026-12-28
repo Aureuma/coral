@@ -318,3 +318,40 @@ public struct LiveJudgeClient: JudgeReading {
         }.value
     }
 }
+
+/// One read of everything Permissions & Health shows: the typed status report behind
+/// `coral status --json`, read the same way Overview reads it.
+public struct HealthSnapshot: Sendable {
+    public var report: CoralStatusReport
+
+    public init(report: CoralStatusReport) {
+        self.report = report
+    }
+}
+
+/// The typed operations Permissions & Health calls. Diagnostics run through
+/// `CoralDoctor.run` exactly as `coral doctor` does (its judge check is the one live
+/// request, explained and confirmed in the screen first).
+public protocol HealthReading: Sendable {
+    func snapshot() async throws -> HealthSnapshot
+    func runDoctor() async throws -> DoctorResult
+}
+
+/// The real Health client. Snapshot reuses the Overview client's typed gather;
+/// diagnostics run the doctor with live sources for this installation.
+public struct LiveHealthClient: HealthReading {
+    public init() {}
+
+    public func snapshot() async throws -> HealthSnapshot {
+        HealthSnapshot(report: try await LiveOverviewClient().snapshot().report)
+    }
+
+    public func runDoctor() async throws -> DoctorResult {
+        try await Task.detached(priority: .utility) {
+            let context = try CommandContext.build(dataDirectory: nil)
+            return await CoralDoctor.run(
+                paths: context.paths, home: context.home, layout: context.layout,
+                now: Date(), sources: .live(layout: context.layout))
+        }.value
+    }
+}
