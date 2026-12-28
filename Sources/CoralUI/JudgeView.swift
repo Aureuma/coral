@@ -104,7 +104,7 @@ public struct JudgeView: View {
             ) {
                 pickerTarget = .fallback
             }
-            if let problem = draftProblem {
+            if let problem = draftProblem ?? draftFormatWarning {
                 Label(problem, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
                     .textSelection(.enabled)
@@ -130,9 +130,13 @@ public struct JudgeView: View {
                         .lineLimit(2)
                         .textSelection(.enabled)
                 } else if !store.judgeCatalog.isEmpty {
-                    Text("\(store.judgeCatalog.count) chat models loaded")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        store.judgeCatalog.count == 1
+                            ? "1 chat model loaded"
+                            : "\(store.judgeCatalog.count) chat models loaded"
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 }
                 Spacer()
             }
@@ -157,7 +161,10 @@ public struct JudgeView: View {
                 Button("Apply") { Task { await store.applyJudge() } }
                     .buttonStyle(.glassProminent)
                     .controlSize(.small)
-                    .disabled(!store.judgeDirty || draftProblem != nil || store.judgeApplyBusy)
+                    .disabled(
+                        !store.judgeDirty || draftProblem != nil || draftFormatWarning != nil
+                            || store.judgeApplyBusy
+                    )
                     .help("Save these judge choices to the policy file")
                     .accessibilityLabel("Apply judge choices")
                 if store.judgeApplyBusy {
@@ -378,17 +385,26 @@ public struct JudgeView: View {
         selector == "@judge" ? "omp role (@judge)" : DisplayText.clean(selector)
     }
 
+    /// Blocking problems: a fallback identical to the primary. Blocks Test and Apply.
     private var draftProblem: String? {
         if let fallback = store.judgeDraftFallback, fallback == store.judgeDraftModel {
             return "Fallback must differ from the primary model."
         }
+        return nil
+    }
+
+    /// Saved values that are not provider/model selectors stay visible and testable;
+    /// only Apply is gated, since the policy patch would refuse them.
+    private var draftFormatWarning: String? {
         if JudgePolicyEdit.cleanedSelector(store.judgeDraftModel) == nil {
-            return "The primary model is not a provider/model selector. Choose a model or type one."
+            return
+                "The primary model is not a provider/model selector. Choose a model or type one to save it; Test still works."
         }
         if let fallback = store.judgeDraftFallback,
             JudgePolicyEdit.cleanedSelector(fallback) == nil
         {
-            return "The fallback model is not a provider/model selector. Choose a model or type one."
+            return
+                "The fallback model is not a provider/model selector. Choose a model or type one to save it; Test still works."
         }
         return nil
     }
