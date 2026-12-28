@@ -2,7 +2,8 @@
 
 The policy is one TOML file that says what Coral may answer without asking the judge,
 and what you tell the judge for everything else. It is yours: it lives outside this
-repository, and only `coral policy use`, which you run, replaces it.
+repository, and only `coral policy use`, which you run — or Edit Policy… in the Coral
+window, which checks and saves the same way — replaces it.
 
 ```sh
 coral policy path          # where it is: ~/.config/coral/policy.toml

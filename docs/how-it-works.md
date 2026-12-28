@@ -15,7 +15,9 @@ restart LuLu or run as root, and it reads LuLu's rules file without ever writing
 2. It decides in [a fixed order](policy.md#how-a-decision-is-made): your policy and your recorded
    decisions first, then the judge through `omp`, then `on_undecided`. A block you record beats
    every allow.
-3. It sets the rule to the single remote endpoint and the duration, presses one button at a time,
+3. It sets the rule to the single remote endpoint and the duration — Process lifetime for a
+   judge, fallback or `allow_all` answer; Always for your policy and recorded decisions,
+   unless an entry sets `expires_hours` — presses one button at a time,
    and reads LuLu's rules back for up to 10 seconds to prove the press saved the rule it meant
    to. A conflicting new rule, or no confirming rule at all, stops Coral until you turn it on
    again.
@@ -86,7 +88,7 @@ Everything else Coral writes stays on your Mac.
 
 | Path | Use |
 |---|---|
-| `~/.config/coral/policy.toml` | Your policy. Only `coral policy use` replaces it, and keeps the one before |
+| `~/.config/coral/policy.toml` | Your policy. Only `coral policy use`, or Edit Policy… in the Coral window through the same validated replacement, replaces it, and keeps the one before |
 | `~/Library/Application Support/Coral/` | `coral.db` (ledger and switch), `listen-log.jsonl`, `listen-status.json`, `listen-stopped.json`, `press-journal.json`, `listen.lock` |
 | `com.shi-on.coral.press.lock` in your temporary folder | Lets one press run at a time for you, across installations |
 | `~/Library/Logs/Coral/listen.log` | Diagnostics, 5 MB, one old file kept |

@@ -20,6 +20,15 @@ in `~/Applications` is from an earlier version; `coral install` moves it, and ne
 the app and the command differ in version, tell the owner; the fix is `coral install`, which needs
 their approval.
 
+## The window
+
+The installed app also opens a window (from Finder or the Dock). It reads the same status,
+log, ledger, policy and LuLu rules, and writes only through the same paths as these commands
+(the switch, judge choices and the policy editor, each with its numbered backup). It never
+clears a stop and never records an owner decision; `allow`, `block` and `undo` stay
+CLI-only. Agents use the commands below, not the window. Quit it (⌘Q) before
+`coral install` replaces the app.
+
 ## Rules
 
 - Program names, paths, hosts, arguments and signer names are chosen by the programs being
