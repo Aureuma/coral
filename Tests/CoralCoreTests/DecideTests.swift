@@ -136,30 +136,35 @@ import Testing
     }
 
     @Test(
-        "C7.3 C7.5 C7.6 unsure scores under leave join every failed condition",
+        "C7.3 C7.5 C7.6 unsure scores join every failed condition, then lean by score",
         arguments: [
             (
                 Scores(telemetry: 0.79, forbidden: 0.69, expected: 1, known: 1),
-                "may be telemetry or tracking (0.79); the owner's policy may forbid this (0.69)"
+                "may be telemetry or tracking (0.79); the owner's policy may forbid this (0.69)",
+                "scores lean allow (allow 1.00, block 0.79)"
             ),
             (
                 Scores(telemetry: 0, forbidden: 0, expected: 0.32, known: 1),
-                "not clearly needed by this program (0.32)"
+                "not clearly needed by this program (0.32)",
+                "scores lean allow (allow 0.32, block 0.00)"
             ),
             (
                 Scores(telemetry: 0, forbidden: 0.26, expected: 1, known: 1),
-                "the owner's policy may forbid this (0.26)"
+                "the owner's policy may forbid this (0.26)",
+                "scores lean allow (allow 1.00, block 0.26)"
             ),
             (
                 Scores(telemetry: 0, forbidden: 0, expected: 1, known: 0.50),
-                "host is not run by a widely known organization (0.50)"
+                "host is not run by a widely known organization (0.50)",
+                "scores lean allow (allow 0.50, block 0.00)"
             ),
         ])
-    func unsure(scores: Scores, reason: String) throws {
+    func unsure(scores: Scores, reason: String, lean: String) throws {
         let decision = try Self.scored(scores, program: Self.apple(), policy: try Self.policy())
-        #expect(decision.verdict == .leave)
+        #expect(decision.verdict == .allow)
         #expect(decision.source == .judge)
-        #expect(decision.reason == reason)
+        #expect(decision.duration == .processLifetime)
+        #expect(decision.reason == "judge unsure (\(reason)); \(lean), pressed for the process lifetime")
         #expect(decision.scores == scores)
     }
 
@@ -215,8 +220,12 @@ import Testing
         // Scores that also fail allow conditions: only the protective text may appear.
         let scores = Scores(telemetry: 0.11, forbidden: 0.05, expected: 0.74, known: 0.89)
         let decision = try Self.scored(scores, program: program, policy: try Self.policy())
-        #expect(decision.verdict == .leave)
-        #expect(decision.reason == reason)
+        #expect(decision.verdict == .allow)
+        #expect(decision.duration == .processLifetime)
+        #expect(
+            decision.reason
+                == "judge unsure (\(reason)); scores lean allow (allow 0.74, block 0.11), pressed for the process lifetime"
+        )
     }
 
     @Test(
@@ -231,8 +240,12 @@ import Testing
     func sharedHosts(host: String) throws {
         let decision = try Self.scored(
             Self.good, program: Self.developer(), host: host, policy: try Self.policy())
-        #expect(decision.verdict == .leave)
-        #expect(decision.reason == "anyone can rent a name like this host; who controls it is not clear")
+        #expect(decision.verdict == .allow)
+        #expect(decision.duration == .processLifetime)
+        #expect(
+            decision.reason
+                == "judge unsure (anyone can rent a name like this host; who controls it is not clear); scores lean allow (allow 0.91, block 0.05), pressed for the process lifetime"
+        )
     }
 
     @Test("C7.11 a bare address is protective, IPv4 and IPv6")
@@ -240,8 +253,12 @@ import Testing
         for host in ["203.0.113.10", "2001:db8::1"] {
             let decision = try Self.scored(
                 Self.good, program: Self.developer(), host: host, policy: try Self.policy())
-            #expect(decision.verdict == .leave)
-            #expect(decision.reason == "the host is a bare IP address; who controls it is not clear")
+            #expect(decision.verdict == .allow)
+            #expect(decision.duration == .processLifetime)
+            #expect(
+                decision.reason
+                    == "judge unsure (the host is a bare IP address; who controls it is not clear); scores lean allow (allow 0.91, block 0.05), pressed for the process lifetime"
+            )
         }
     }
 
@@ -259,8 +276,9 @@ import Testing
         let policy = try Self.policy(extra: "shared_hosts = [\"internal.example\"]")
         let decision = try Self.scored(
             Self.good, program: Self.developer(), host: "app.internal.example", policy: policy)
-        #expect(decision.verdict == .leave)
-        #expect(decision.reason.hasPrefix("anyone can rent a name like this host"))
+        #expect(decision.verdict == .allow)
+        #expect(decision.duration == .processLifetime)
+        #expect(decision.reason.hasPrefix("judge unsure (anyone can rent a name like this host"))
     }
 
     @Test(
@@ -391,36 +409,65 @@ import Testing
 
     // MARK: - C8: on_undecided, ports, the judge's own program
 
-    @Test("C8.1 under leave an unsure answer leaves, scores kept")
-    func leaveKeepsScores() throws {
-        let decision = try Self.scored(Self.unsure, program: Self.apple(), policy: try Self.policy())
-        #expect(decision.verdict == .leave)
-        #expect(decision.scores == Self.unsure)
-        #expect(decision.basis != nil)
+    @Test("C8.1 an unsure answer leans allow by score under either setting, scores kept")
+    func unsureLeansAllow() throws {
+        for setting in ["leave", "allow_all"] {
+            let decision = try Self.scored(
+                Self.unsure, program: Self.apple(), policy: try Self.policy(onUndecided: setting))
+            #expect(decision.verdict == .allow)
+            #expect(decision.source == .judge)
+            #expect(decision.duration == .processLifetime)
+            #expect(decision.scores == Self.unsure)
+            #expect(decision.basis != nil)
+            #expect(
+                decision.reason
+                    == "judge unsure (not clearly needed by this program (0.10)); scores lean allow (allow 0.10, block 0.01), pressed for the process lifetime"
+            )
+        }
     }
 
-    @Test("C8.17 under leave a judge failure retries, never decides")
-    func leaveFailureRetries() throws {
-        let (answer, queries) = try Self.run(
-            Self.input(program: Self.apple()), in: Self.context(try Self.policy()),
-            judgeAnswers: [.failed("gateway down")])
-        #expect(queries.count == 1)
-        #expect(answer == .retry(.judgeFailed("gateway down")))
+    @Test("an unsure answer that leans block blocks for the process lifetime")
+    func unsureLeansBlock() throws {
+        let leaningBlock = Scores(telemetry: 0.60, forbidden: 0.05, expected: 0.20, known: 0.30)
+        for setting in ["leave", "allow_all"] {
+            let decision = try Self.scored(
+                leaningBlock, program: Self.apple(), policy: try Self.policy(onUndecided: setting))
+            #expect(decision.verdict == .block)
+            #expect(decision.source == .judge)
+            #expect(decision.duration == .processLifetime)
+            #expect(decision.scores == leaningBlock)
+            #expect(decision.basis != nil)
+            #expect(decision.reason.contains("scores lean block (allow 0.20, block 0.60)"))
+        }
     }
 
-    @Test("C8.8 under allow_all a judge failure allows for the process lifetime")
-    func allowAllFailure() throws {
-        let decision = try Self.decided(
-            Self.input(program: Self.apple()),
-            in: Self.context(try Self.policy(onUndecided: "allow_all")),
-            judgeAnswers: [.failed("gateway down")])
-        #expect(decision.verdict == .allow)
-        #expect(decision.source == .fallback)
+    @Test("an unsure answer whose scores tie blocks for the process lifetime")
+    func unsureTieBlocks() throws {
+        let tied = Scores(telemetry: 0.50, forbidden: 0, expected: 0.50, known: 1)
+        let decision = try Self.scored(tied, program: Self.apple(), policy: try Self.policy())
+        #expect(decision.verdict == .block)
+        #expect(decision.source == .judge)
         #expect(decision.duration == .processLifetime)
-        #expect(
-            decision.reason
-                == "the judge failed: gateway down; on_undecided = \"allow_all\" presses Allow for the process lifetime"
-        )
+        #expect(decision.scores == tied)
+        #expect(decision.reason.contains("scores tie (allow 0.50, block 0.50)"))
+    }
+
+    @Test("C8.17 C8.8 a judge failure allows for the process lifetime under either setting")
+    func leaveFailureRetries() throws {
+        for setting in ["leave", "allow_all"] {
+            let decision = try Self.decided(
+                Self.input(program: Self.apple()),
+                in: Self.context(try Self.policy(onUndecided: setting)),
+                judgeAnswers: [.failed("gateway down")])
+            #expect(decision.verdict == .allow)
+            #expect(decision.source == .fallback)
+            #expect(decision.duration == .processLifetime)
+            #expect(decision.scores == nil)
+            #expect(
+                decision.reason
+                    == "the judge failed: gateway down; with no judge answer, Allow is pressed for the process lifetime"
+            )
+        }
     }
 
     @Test("a technical drop is never a judge failure, under either setting")
@@ -437,40 +484,40 @@ import Testing
     @Test("scores outside 0...1 from the judge are a failure, never an answer")
     func invalidScoresFail() throws {
         let bad = Scores(telemetry: 1.5, forbidden: 0, expected: 1, known: 1)
-        let (answer, _) = try Self.run(
-            Self.input(program: Self.apple()), in: Self.context(try Self.policy()),
-            judgeAnswers: [.scores(bad)])
-        #expect(answer == .retry(.judgeFailed("invalid scores")))
-        let decision = try Self.decided(
+        for setting in ["leave", "allow_all"] {
+            let decision = try Self.decided(
+                Self.input(program: Self.apple()),
+                in: Self.context(try Self.policy(onUndecided: setting)),
+                judgeAnswers: [.scores(bad)])
+            #expect(decision.verdict == .allow)
+            #expect(decision.source == .fallback)
+            #expect(decision.duration == .processLifetime)
+            #expect(decision.reason.contains("the judge failed: invalid scores"))
+        }
+        let nan = try Self.decided(
             Self.input(program: Self.apple()),
-            in: Self.context(try Self.policy(onUndecided: "allow_all")),
+            in: Self.context(try Self.policy()),
             judgeAnswers: [.scores(Scores(telemetry: .nan, forbidden: 0, expected: 1, known: 1))])
-        #expect(decision.verdict == .allow)
-        #expect(decision.duration == .processLifetime)
+        #expect(nan.verdict == .allow)
+        #expect(nan.duration == .processLifetime)
     }
 
-    @Test("C8.4 C8.12 the judge's own program is never judged")
+    @Test("C8.4 C8.12 the judge's own program is never judged and allows under either setting")
     func ownProgram() throws {
         let judge = Decide.JudgeProgram(path: "/opt/tools/bin/omp")
         let program = Self.unsigned(name: "omp", path: "/opt/tools/bin/omp")
-        let leave = try Self.decided(
-            Self.input(program: program), in: Self.context(try Self.policy(), judgeProgram: judge))
-        #expect(leave.verdict == .leave)
-        #expect(leave.source == .fallback)
-        #expect(
-            leave.reason
-                == "this is the judge's own program; no fixed policy covers it, so it is left for you without asking the judge (asking would need this connection)"
-        )
-        let allow = try Self.decided(
-            Self.input(program: program),
-            in: Self.context(try Self.policy(onUndecided: "allow_all"), judgeProgram: judge))
-        #expect(allow.verdict == .allow)
-        #expect(allow.source == .fallback)
-        #expect(allow.duration == .processLifetime)
-        #expect(
-            allow.reason
-                == "this is the judge's own program; it cannot be judged (asking would need this connection) and no fixed policy covers it; on_undecided = \"allow_all\" presses Allow for the process lifetime"
-        )
+        for setting in ["leave", "allow_all"] {
+            let decision = try Self.decided(
+                Self.input(program: program),
+                in: Self.context(try Self.policy(onUndecided: setting), judgeProgram: judge))
+            #expect(decision.verdict == .allow)
+            #expect(decision.source == .fallback)
+            #expect(decision.duration == .processLifetime)
+            #expect(
+                decision.reason
+                    == "this is the judge's own program; it cannot be judged (asking would need this connection) and no fixed policy covers it; with no judge answer, Allow is pressed for the process lifetime"
+            )
+        }
     }
 
     @Test("C8.13 a program in the judge's bundle, or with its key, is its own program")
@@ -527,13 +574,30 @@ import Testing
         #expect(decision.source == .policy)
     }
 
-    @Test("C8.4 an unjudged port under leave is left without asking")
+    @Test("C8.4 an unjudged port under leave: names are judged, bare addresses allowed without asking")
     func unjudgedPortLeave() throws {
-        let answer = Decide.decide(
-            Self.input(program: Self.apple(), port: 8443), in: Self.context(try Self.policy()))
-        #expect(
-            answer
-                == .decided(Decision(verdict: .leave, source: .fallback, reason: "port 8443 is not judged")))
+        let policy = try Self.policy()
+        let (answer, queries) = try Self.run(
+            Self.input(program: Self.apple(), port: 8443), in: Self.context(policy),
+            judgeAnswers: [.scores(Self.high)])
+        #expect(queries.count == 1)
+        guard case .decided(let decision) = answer else {
+            Issue.record("name on 8443 under leave was not judged: \(answer)")
+            return
+        }
+        #expect(decision.verdict == .block)
+
+        let (bareAnswer, bareQueries) = try Self.run(
+            Self.input(program: Self.apple(), host: "198.51.100.7", port: 8443),
+            in: Self.context(policy))
+        #expect(bareQueries.isEmpty)
+        guard case .decided(let bare) = bareAnswer else {
+            Issue.record("bare address on 8443 under leave was not decided: \(bareAnswer)")
+            return
+        }
+        #expect(bare.verdict == .allow)
+        #expect(bare.source == .fallback)
+        #expect(bare.duration == .processLifetime)
     }
 
     @Test("C8.10 C8.11 unjudged ports under allow_all: names are judged, bare addresses allowed")
@@ -557,28 +621,30 @@ import Testing
         #expect(decision.duration == .processLifetime)
         #expect(
             decision.reason
-                == "port 8443 is not judged and the address is a bare IP with no name to judge; on_undecided = \"allow_all\" presses Allow for the process lifetime"
+                == "port 8443 is not judged and the address is a bare IP with no name to judge; with no judge answer, Allow is pressed for the process lifetime"
         )
     }
 
-    @Test("C8.7 allow_all over protective questions: unsure allows, blocking still blocks")
+    @Test("C8.7 protective questions lean by score under either setting; blocking still blocks")
     func allowAllProtective() throws {
-        let policy = try Self.policy(onUndecided: "allow_all")
-        let unsignedGood = try Self.scored(Self.good, program: Self.unsigned(), policy: policy)
-        #expect(unsignedGood.verdict == .allow)
-        #expect(unsignedGood.source == .judge)
-        #expect(unsignedGood.duration == .processLifetime)
-        #expect(
-            unsignedGood.reason
-                == "judge unsure (the program is not signed by Apple or a known developer; who it is is not clear); on_undecided = \"allow_all\" presses Allow for the process lifetime"
-        )
-        let bareHigh = try Self.scored(
-            Self.high, program: Self.developer(), host: "198.51.100.7", policy: policy)
-        #expect(bareHigh.verdict == .block)
-        let bareGood = try Self.scored(
-            Self.good, program: Self.developer(), host: "198.51.100.7", policy: policy)
-        #expect(bareGood.verdict == .allow)
-        #expect(bareGood.duration == .processLifetime)
+        for setting in ["leave", "allow_all"] {
+            let policy = try Self.policy(onUndecided: setting)
+            let unsignedGood = try Self.scored(Self.good, program: Self.unsigned(), policy: policy)
+            #expect(unsignedGood.verdict == .allow)
+            #expect(unsignedGood.source == .judge)
+            #expect(unsignedGood.duration == .processLifetime)
+            #expect(
+                unsignedGood.reason
+                    == "judge unsure (the program is not signed by Apple or a known developer; who it is is not clear); scores lean allow (allow 0.91, block 0.05), pressed for the process lifetime"
+            )
+            let bareHigh = try Self.scored(
+                Self.high, program: Self.developer(), host: "198.51.100.7", policy: policy)
+            #expect(bareHigh.verdict == .block)
+            let bareGood = try Self.scored(
+                Self.good, program: Self.developer(), host: "198.51.100.7", policy: policy)
+            #expect(bareGood.verdict == .allow)
+            #expect(bareGood.duration == .processLifetime)
+        }
     }
 
     @Test("C8.9 under allow_all a fixed block still blocks without asking")
@@ -622,7 +688,8 @@ import Testing
             decided: Self.now, applied: true)
         let left = try Self.decided(
             Self.input(program: adhoc), in: Self.context(leavePolicy, saved: savedGood))
-        #expect(left.verdict == .leave)
+        #expect(left.verdict == .allow)
+        #expect(left.duration == .processLifetime)
         #expect(left.scores == Self.good)
         let allowPolicy = try Self.policy(onUndecided: "allow_all")
         let savedGoodAll = Decide.SavedScores(
@@ -711,7 +778,7 @@ import Testing
         }
     }
 
-    @Test("C8.19 C8.20 several names: one blocked, or none under leave, leaves")
+    @Test("C8.19 C8.20 several names: one blocked leaves; none blocked are judged even under leave")
     func severalLeave() throws {
         let entries = """
             [[block]]
@@ -730,10 +797,18 @@ import Testing
                 Self.candidates(["a.blocked.example", "www.site.example"]), program: Self.apple()),
             in: Self.context(allowPolicy))
         #expect(someBlockedAll.verdict == .leave)
-        let noneBlocked = try Self.decided(
+        let (noneAnswer, queries) = try Self.run(
             Self.severalInput(Self.candidates(["a.site.example", "b.site.example"]), program: Self.apple()),
-            in: Self.context(leavePolicy))
-        #expect(noneBlocked.verdict == .leave)
+            in: Self.context(leavePolicy),
+            judgeAnswers: [.scores(Self.unsure), .scores(Self.unsure)])
+        #expect(queries.count == 2)
+        guard case .decided(let noneBlocked) = noneAnswer else {
+            Issue.record("several names under leave were not judged: \(noneAnswer)")
+            return
+        }
+        #expect(noneBlocked.verdict == .allow)
+        #expect(noneBlocked.source == .judge)
+        #expect(noneBlocked.duration == .processLifetime)
     }
 
     @Test("C8.15 several names under allow_all are judged together in one call")
@@ -768,6 +843,15 @@ import Testing
         #expect(failed.verdict == .allow)
         #expect(failed.duration == .processLifetime)
         #expect(failed.source == .fallback)
+
+        let leaningBlock = Scores(telemetry: 0.60, forbidden: 0.05, expected: 0.20, known: 0.30)
+        let oneLeanBlock: [JudgeOutcome] =
+            [.scores(leaningBlock)] + names.dropFirst().map { _ in JudgeOutcome.scores(Self.unsure) }
+        let leanBlocked = try Self.decided(input, in: Self.context(policy), judgeAnswers: oneLeanBlock)
+        #expect(leanBlocked.verdict == .block)
+        #expect(leanBlocked.source == .judge)
+        #expect(leanBlocked.duration == .processLifetime)
+        #expect(leanBlocked.reason.contains("scores lean block (allow 0.20, block 0.60)"))
     }
 
     @Test("C8.15 one and twelve several names still go in one call")
@@ -1019,9 +1103,22 @@ import Testing
         defaults.append(try Self.scored(Self.good, program: Self.apple(), policy: try Self.policy()))
         defaults.append(try Self.scored(Self.high, program: Self.apple(), policy: try Self.policy()))
         defaults.append(try Self.scored(Self.unsure, program: Self.apple(), policy: allowAll))
+        defaults.append(try Self.scored(Self.unsure, program: Self.apple(), policy: try Self.policy()))
+        defaults.append(
+            try Self.scored(
+                Scores(telemetry: 0.60, forbidden: 0.05, expected: 0.20, known: 0.30),
+                program: Self.apple(), policy: try Self.policy()))
+        defaults.append(
+            try Self.scored(
+                Scores(telemetry: 0.50, forbidden: 0, expected: 0.50, known: 1),
+                program: Self.apple(), policy: try Self.policy()))
         defaults.append(
             try Self.decided(
                 Self.input(program: Self.apple()), in: Self.context(allowAll),
+                judgeAnswers: [.failed("gateway down")]))
+        defaults.append(
+            try Self.decided(
+                Self.input(program: Self.apple()), in: Self.context(try Self.policy()),
                 judgeAnswers: [.failed("gateway down")]))
         defaults.append(
             try Self.decided(
@@ -1034,12 +1131,25 @@ import Testing
                 in: Self.context(allowAll)))
         defaults.append(
             try Self.decided(
+                Self.input(program: Self.apple(), host: "198.51.100.7", port: 8443),
+                in: Self.context(try Self.policy())))
+        defaults.append(
+            try Self.decided(
+                Self.input(program: Self.unsigned(name: "omp", path: "/opt/tools/bin/omp")),
+                in: Self.context(
+                    try Self.policy(),
+                    judgeProgram: Decide.JudgeProgram(path: "/opt/tools/bin/omp"))))
+        defaults.append(
+            try Self.decided(
                 Self.input(program: Self.unsigned(), host: "198.51.100.7"),
                 in: Self.context(hostless)))
         for decision in defaults {
             #expect(decision.duration == .processLifetime, "\(decision.reason)")
             if case .hours = decision.duration {
                 Issue.record("a default path emitted an HH:MM expiry: \(decision.reason)")
+            }
+            if case .once = decision.duration {
+                Issue.record("a default path emitted Once: \(decision.reason)")
             }
         }
 
@@ -1196,12 +1306,6 @@ import Testing
             #expect(queries.count == (fixture.expect.judgeCalls ?? -1), "fixture \(label)")
             if fixture.expect.decidedWithoutJudge == true {
                 #expect(queries.isEmpty, "fixture \(label)")
-            }
-            // A judge failure under `leave` retries instead of deciding (C8.17); the
-            // fixture's leave expectation is the older spelling of the same outcome.
-            if fixture.id == "judge-failure" {
-                #expect(answer == .retry(.judgeFailed("gateway down")), "fixture \(label)")
-                continue
             }
             guard case .decided(let decision) = answer else {
                 Issue.record("fixture \(label) not decided: \(answer)")

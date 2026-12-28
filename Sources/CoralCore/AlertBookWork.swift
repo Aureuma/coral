@@ -294,7 +294,7 @@ extension AlertBook {
         } else if let failed = outcomes.first(where: { if case .failed = $0 { true } else { false } }),
             case .failed(let why) = failed
         {
-            // Under allow_all a failure is decided at once, so the retry path
+            // A failure is decided at once (fallback Allow), so the retry path
             // never marks the outage; record it here so status and the
             // 10-minute notice still report a judge that stays down.
             if judgeDownSince == nil { judgeDownSince = now }

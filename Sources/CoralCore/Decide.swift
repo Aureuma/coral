@@ -61,7 +61,8 @@ public enum Decide {
         }
     }
 
-    /// Ports the judge is asked on. Under `allow_all` a name on any other port is judged too.
+    /// Ports the judge is asked on without a name to judge first. A name on any other port is
+    /// judged too; a bare address on any other port is allowed without the judge.
     static let judgedPorts: [UInt16] = [53, 80, 443]
     /// Names judged together for one bare address, at most (§2.5).
     static let judgedNameLimit = 12
@@ -163,14 +164,8 @@ public enum Decide {
                     verdict: .leave, source: .fallback,
                     reason: "some names for this address are blocked by the policy"))
         }
-        guard context.policy.onUndecided == .allowAll else {
-            return .decided(
-                Decision(
-                    verdict: .leave, source: .fallback,
-                    reason: "the address has several names and none is blocked by the policy"))
-        }
         if isOwnProgram(input.program, context.judgeProgram) {
-            return ownProgramDecision(allowAll: true)
+            return ownProgramDecision()
         }
         let toJudge = candidates.enumerated().filter { matches[$0.offset]?.decision.verdict != .allow }
         if toJudge.count > judgedNameLimit {
@@ -200,7 +195,8 @@ public enum Decide {
             }
         }
         let basis = basis(policy: policy, about: about)
-        var unsure: String?
+        var unsure: (reason: String, scores: Scores)?
+        var unsureBlock: (reason: String, scores: Scores)?
         var allowed = false
         var failure: String?
         for (candidate, outcome) in zip(toJudge.map(\.element), outcomes) {
@@ -218,7 +214,10 @@ public enum Decide {
                 case .allowed:
                     allowed = true
                 case .unsure(let reason):
-                    if unsure == nil { unsure = reason }
+                    if unsure == nil { unsure = (reason, scores) }
+                    if unsureBlock == nil, leanVerdict(scores) == .block {
+                        unsureBlock = (reason, scores)
+                    }
                 }
             case .scores:
                 if failure == nil { failure = "invalid scores" }
@@ -229,13 +228,14 @@ public enum Decide {
             }
         }
         // A name without a valid answer may be a blocked one sharing this address; a real allow
-        // outranks an unsure answer.
+        // outranks an unsure answer, and an unsure answer that leans block outranks one that leans
+        // allow. No path here leaves the alert open.
         if let failure {
             return .decided(
                 Decision(
                     verdict: .allow, source: .fallback,
                     reason: "the judge failed: \(failure); "
-                        + "on_undecided = \"allow_all\" presses Allow for the process lifetime",
+                        + "with no judge answer for a name, Allow is pressed for the process lifetime",
                     duration: .processLifetime))
         }
         if allowed {
@@ -244,19 +244,25 @@ public enum Decide {
                     verdict: .allow, source: .judge, reason: "meets the allow rules",
                     duration: .processLifetime))
         }
-        if let unsure {
+        if let unsureBlock {
+            let (verdict, reason) = leanDecision(unsure: unsureBlock.reason, scores: unsureBlock.scores)
             return .decided(
                 Decision(
-                    verdict: .allow, source: .judge,
-                    reason:
-                        "judge unsure (\(unsure)); on_undecided = \"allow_all\" presses Allow for the process lifetime",
-                    duration: .processLifetime))
+                    verdict: verdict, source: .judge, reason: reason,
+                    duration: .processLifetime, scores: unsureBlock.scores, basis: basis))
+        }
+        if let unsure {
+            let (verdict, reason) = leanDecision(unsure: unsure.reason, scores: unsure.scores)
+            return .decided(
+                Decision(
+                    verdict: verdict, source: .judge, reason: reason,
+                    duration: .processLifetime, scores: unsure.scores, basis: basis))
         }
         return .decided(
             Decision(
                 verdict: .allow, source: .fallback,
                 reason: "the judge failed: no answer; "
-                    + "on_undecided = \"allow_all\" presses Allow for the process lifetime",
+                    + "with no judge answer, Allow is pressed for the process lifetime",
                 duration: .processLifetime))
     }
 
@@ -266,28 +272,20 @@ public enum Decide {
         host: String, input: DecisionInput, context: Context, about: String
     ) -> DecisionAnswer {
         let policy = context.policy
-        let allowAll = policy.onUndecided == .allowAll
         let port = input.snapshot.endpoint.port
 
         if isOwnProgram(input.program, context.judgeProgram) {
-            return ownProgramDecision(allowAll: allowAll)
+            return ownProgramDecision()
         }
-        // A bare address on an unjudged port is allowed without the judge under `allow_all`; a name
-        // still goes to the judge. Under `leave` every unjudged port is left.
-        if !judgedPorts.contains(port),
-            !allowAll || IPAddress(host) != nil
-        {
-            if allowAll {
-                return .decided(
-                    Decision(
-                        verdict: .allow, source: .fallback,
-                        reason: "port \(port) is not judged and the address is a bare IP with no name "
-                            + "to judge; on_undecided = \"allow_all\" presses Allow for the process lifetime",
-                        duration: .processLifetime))
-            }
+        // A bare address on an unjudged port is allowed without the judge; a name still goes to
+        // the judge. No setting leaves such an alert open.
+        if !judgedPorts.contains(port), IPAddress(host) != nil {
             return .decided(
                 Decision(
-                    verdict: .leave, source: .fallback, reason: "port \(port) is not judged"))
+                    verdict: .allow, source: .fallback,
+                    reason: "port \(port) is not judged and the address is a bare IP with no name "
+                        + "to judge; with no judge answer, Allow is pressed for the process lifetime",
+                    duration: .processLifetime))
         }
 
         let basis = basis(policy: policy, about: about)
@@ -310,44 +308,64 @@ public enum Decide {
             // Given up for technical reasons: never a failure, the request is sent again.
             return .retry(.dropped(why))
         case .failed(let why):
-            return failure(why, allowAll: allowAll)
+            return failure(why)
         case .scores(let scores):
-            guard valid(scores) else { return failure("invalid scores", allowAll: allowAll) }
+            guard valid(scores) else { return failure("invalid scores") }
             return fromScores(scores, host: host, program: input.program, policy: policy, basis: basis)
         }
     }
 
-    private static func ownProgramDecision(allowAll: Bool) -> DecisionAnswer {
-        if allowAll {
-            return .decided(
-                Decision(
-                    verdict: .allow, source: .fallback,
-                    reason: "this is the judge's own program; it cannot be judged (asking would need "
-                        + "this connection) and no fixed policy covers it; "
-                        + "on_undecided = \"allow_all\" presses Allow for the process lifetime",
-                    duration: .processLifetime))
-        }
-        return .decided(
+    private static func ownProgramDecision() -> DecisionAnswer {
+        .decided(
             Decision(
-                verdict: .leave, source: .fallback,
-                reason: "this is the judge's own program; no fixed policy covers it, so it is left "
-                    + "for you without asking the judge (asking would need this connection)"))
+                verdict: .allow, source: .fallback,
+                reason: "this is the judge's own program; it cannot be judged (asking would need "
+                    + "this connection) and no fixed policy covers it; "
+                    + "with no judge answer, Allow is pressed for the process lifetime",
+                duration: .processLifetime))
     }
 
-    private static func failure(_ why: String, allowAll: Bool) -> DecisionAnswer {
-        if allowAll {
-            return .decided(
-                Decision(
-                    verdict: .allow, source: .fallback,
-                    reason:
-                        "the judge failed: \(why); on_undecided = \"allow_all\" presses Allow for the process lifetime",
-                    duration: .processLifetime))
+    /// No judge answer at all (error, timeout or unusable scores): Allow for the process lifetime,
+    /// under every setting. The outage itself is still reported by the caller.
+    private static func failure(_ why: String) -> DecisionAnswer {
+        .decided(
+            Decision(
+                verdict: .allow, source: .fallback,
+                reason:
+                    "the judge failed: \(why); with no judge answer, Allow is pressed for the process lifetime",
+                duration: .processLifetime))
+    }
+
+    /// The lean of one usable answer: the higher of its allow and block scores wins, and a tie
+    /// (or scores that cannot be read) blocks. The allow score is the weaker of its two allow
+    /// questions; the block score is the stronger of its two block questions.
+    private static func leanVerdict(_ scores: Scores?) -> Verdict {
+        guard let scores, valid(scores) else { return .block }
+        let allowScore = min(scores.expected, scores.known)
+        let blockScore = max(scores.telemetry, scores.forbidden)
+        return allowScore > blockScore ? .allow : .block
+    }
+
+    private static func leanDecision(unsure: String, scores: Scores?) -> (Verdict, String) {
+        let verdict = leanVerdict(scores)
+        guard let scores, valid(scores) else {
+            return (verdict, "judge unsure (\(unsure)); no usable scores, pressed for the process lifetime")
         }
-        return .retry(.judgeFailed(why))
+        let allowScore = min(scores.expected, scores.known)
+        let blockScore = max(scores.telemetry, scores.forbidden)
+        let phrase: String
+        if allowScore > blockScore {
+            phrase = "scores lean allow (allow \(twoDecimals(allowScore)), block \(twoDecimals(blockScore)))"
+        } else if blockScore > allowScore {
+            phrase = "scores lean block (allow \(twoDecimals(allowScore)), block \(twoDecimals(blockScore)))"
+        } else {
+            phrase = "scores tie (allow \(twoDecimals(allowScore)), block \(twoDecimals(blockScore)))"
+        }
+        return (verdict, "judge unsure (\(unsure)); \(phrase), pressed for the process lifetime")
     }
 
     /// One usable answer against today's limits. Blocking scores always block; a protective question
-    /// or a failed allow condition leaves the verdict to `on_undecided`.
+    /// or a failed allow condition is unsure and leans by its scores, under every setting.
     private static func fromScores(
         _ scores: Scores, host: String, program: Program, policy: Policy, basis: String
     ) -> DecisionAnswer {
@@ -363,17 +381,11 @@ public enum Decide {
                     verdict: .allow, source: .judge, reason: "meets the allow rules",
                     duration: .processLifetime, scores: scores, basis: basis))
         case .unsure(let reason):
-            if policy.onUndecided == .allowAll {
-                return .decided(
-                    Decision(
-                        verdict: .allow, source: .judge,
-                        reason:
-                            "judge unsure (\(reason)); on_undecided = \"allow_all\" presses Allow for the process lifetime",
-                        duration: .processLifetime, scores: scores, basis: basis))
-            }
+            let (verdict, text) = leanDecision(unsure: reason, scores: scores)
             return .decided(
                 Decision(
-                    verdict: .leave, source: .judge, reason: reason, scores: scores, basis: basis))
+                    verdict: verdict, source: .judge, reason: text,
+                    duration: .processLifetime, scores: scores, basis: basis))
         }
     }
 

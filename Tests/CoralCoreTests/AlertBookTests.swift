@@ -255,8 +255,15 @@ private struct Driver {
         if let hook = decideHook, let answer = hook(input) { return answer }
         if !decideScript.isEmpty { return decideScript.removeFirst() }
         if let judged = input.judged {
-            if judged.contains(where: { if case .failed = $0 { true } else { false } }) {
-                return .retry(.judgeFailed("gateway down"))
+            if let failed = judged.first(where: { if case .failed = $0 { true } else { false } }),
+                case .failed(let why) = failed
+            {
+                return .decided(
+                    Decision(
+                        verdict: .allow, source: .fallback,
+                        reason:
+                            "the judge failed: \(why); with no judge answer, Allow is pressed for the process lifetime",
+                        duration: .processLifetime))
             }
             return .decided(defaultDecision)
         }
@@ -335,13 +342,13 @@ private struct Driver {
                 $0.holdDecides = true
             }, then: { d, _ in d.tick(seconds: 1) }),
         row(
-            "judge failed", "judge failed: gateway down",
+            "judge failed, decided at once", "pressing Allow",
             given: {
                 $0.wantJudge = true
                 $0.judgeAnswers = [.failed("down")]
             }),
         row(
-            "judge asked again", "the judge was asked",
+            "judge failed after a hold, decided at once", "pressing Allow",
             given: {
                 $0.wantJudge = true
                 $0.holdJudges = true
@@ -677,41 +684,32 @@ private struct Driver {
         #expect(d.standing(w) == .pressed)
     }
 
-    @Test func f15_judgeFailuresRetryAfter1_3_30Seconds() {
+    @Test func f15_judgeFailureDecidesAllowAtOnce() {
         var d = Driver()
         d.wantJudge = true
         d.autoPress = .confirmed(savedRuleID: "rule-f15")
-        let failed: [JudgeOutcome] = [.failed("gateway timeout")]
-        let scores: [JudgeOutcome] = [.scores(Scores(telemetry: 0, forbidden: 0, expected: 1, known: 1))]
-        d.judgeScript = [failed, failed, failed, scores]
+        d.judgeAnswers = [.failed("gateway timeout")]
         d.start()
         let w = token(1)
         d.addWindow(w, snapshot: makeSnapshot(w))
         d.tick(seconds: 0)
         #expect(d.judgeAnswerTimes.count == 1)
-        #expect(d.standing(w) == .open)
-        var steps = 0
-        while d.judgeAnswerTimes.count < 4 && steps < 200 {
-            d.now = d.now.advanced(by: .milliseconds(500))
-            d.send(.tick)
-            d.pump()
-            steps += 1
-            if d.judgeAnswerTimes.count < 4 {
-                #expect(d.standing(w) == .open)
-            }
+        #expect(d.presses.count == 1)
+        guard case .answer(let decision, _) = d.presses[0].purpose else {
+            Issue.record("the press was not an answer: \(d.presses[0].purpose)")
+            return
         }
-        #expect(d.judgeAnswerTimes.count == 4)
-        let gaps = zip(d.judgeAnswerTimes, d.judgeAnswerTimes.dropFirst()).map {
-            $1.sinceStart - $0.sinceStart
-        }
-        #expect(gaps == [.seconds(1), .seconds(3), .seconds(30)])
+        #expect(decision.verdict == .allow)
+        #expect(decision.source == .fallback)
+        #expect(decision.duration == .processLifetime)
         #expect(d.records(for: w).filter { $0.outcome == .pressed(.allow) }.count == 1)
         #expect(d.standing(w) == .pressed)
     }
 
-    @Test func f16_judgeDownTwentyMinutesRetriesAndNotifiesOnce() {
+    @Test func f16_judgeDownTwentyMinutesDecidesAtOnceAndNotifiesOnce() {
         var d = Driver()
         d.wantJudge = true
+        d.autoPress = .confirmed(savedRuleID: "rule-f16")
         d.judgeAnswers = [.failed("gateway down")]
         d.start()
         let w = token(1)
@@ -721,9 +719,10 @@ private struct Driver {
         let outages = d.allEffects.filter { if case .notify(.judgeUnreachable) = $0 { true } else { false } }
         #expect(outages.count == 1)
         #expect(d.book.judgeDownSince != nil)
-        #expect(d.judgeAnswerTimes.count >= 6)
-        #expect(d.presses.isEmpty)
-        #expect(d.standing(w) == .open)
+        #expect(d.judgeAnswerTimes.count == 1)
+        #expect(d.presses.count == 1)
+        #expect(d.records(for: w).filter { $0.outcome == .pressed(.allow) }.count == 1)
+        #expect(d.standing(w) == .pressed)
     }
 
     @Test func f16b_judgeDownUnderAllowAllStillNotifiesOnce() {
@@ -739,7 +738,7 @@ private struct Driver {
                     Decision(
                         verdict: .allow, source: .fallback,
                         reason:
-                            "the judge failed: gateway down; on_undecided presses Allow for the process lifetime",
+                            "the judge failed: gateway down; with no judge answer, Allow is pressed for the process lifetime",
                         duration: .processLifetime))
             }
             return nil
@@ -769,7 +768,7 @@ private struct Driver {
                     Decision(
                         verdict: .allow, source: .fallback,
                         reason:
-                            "the judge failed: gateway down; on_undecided presses Allow for the process lifetime",
+                            "the judge failed: gateway down; with no judge answer, Allow is pressed for the process lifetime",
                         duration: .processLifetime))
             }
             return nil

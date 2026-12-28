@@ -429,9 +429,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "the host is a bare IP address; who controls it is not clear",
+      "reason": "judge unsure (the host is a bare IP address; who controls it is not clear); scores lean allow (allow 0.95, block 0.02), pressed for the process lifetime",
       "source": "judge",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "198.51.100.7",
     "id": "allow-signer-bare-ip-refused-forbidden-hosts",
@@ -551,9 +551,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "the program is not signed by Apple or a known developer; who it is is not clear",
+      "reason": "judge unsure (the program is not signed by Apple or a known developer; who it is is not clear); scores lean allow (allow 0.95, block 0.02), pressed for the process lifetime",
       "source": "judge",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "anything.example",
     "id": "allow-folder-wrong-case",
@@ -581,9 +581,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "the program is not signed by Apple or a known developer; who it is is not clear",
+      "reason": "judge unsure (the program is not signed by Apple or a known developer; who it is is not clear); scores lean allow (allow 0.95, block 0.02), pressed for the process lifetime",
       "source": "judge",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "anything.example",
     "id": "allow-folder-dotdot",
@@ -702,9 +702,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 0,
-      "reason": "port 52000 is not judged",
+      "reason": "port 52000 is not judged and the address is a bare IP with no name to judge; with no judge answer, Allow is pressed for the process lifetime",
       "source": "fallback",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "fd00::1",
     "id": "require-signer-wrong-signer",
@@ -733,9 +733,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 0,
-      "reason": "port 52000 is not judged",
+      "reason": "port 52000 is not judged and the address is a bare IP with no name to judge; with no judge answer, Allow is pressed for the process lifetime",
       "source": "fallback",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "fd00::1",
     "id": "require-signer-wrong-path",
@@ -1037,9 +1037,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "not clearly needed by this program (0.30)",
+      "reason": "judge unsure (not clearly needed by this program (0.30)); scores lean allow (allow 0.30, block 0.02), pressed for the process lifetime",
       "source": "judge",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "www.site.example",
     "id": "judge-unsure",
@@ -1067,9 +1067,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "the judge failed: gateway down",
+      "reason": "the judge failed: gateway down; with no judge answer, Allow is pressed for the process lifetime",
       "source": "fallback",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "www.site.example",
     "id": "judge-failure",
@@ -1091,10 +1091,10 @@
       "about": "",
       "decided_without_judge": false,
       "expires_hours": null,
-      "judge_calls": 0,
-      "reason": "port 8443 is not judged",
-      "source": "fallback",
-      "verdict": "leave"
+      "judge_calls": 1,
+      "reason": "meets the allow rules",
+      "source": "judge",
+      "verdict": "allow"
     },
     "host": "www.site.example",
     "id": "judge-unjudged-port",
@@ -1122,9 +1122,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "the program is not signed by Apple or a known developer; who it is is not clear",
+      "reason": "judge unsure (the program is not signed by Apple or a known developer; who it is is not clear); scores lean allow (allow 0.95, block 0.02), pressed for the process lifetime",
       "source": "judge",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "www.site.example",
     "id": "judge-unsigned-asks",
@@ -1182,9 +1182,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "anyone can rent a name like this host; who controls it is not clear",
+      "reason": "judge unsure (anyone can rent a name like this host; who controls it is not clear); scores lean allow (allow 0.95, block 0.02), pressed for the process lifetime",
       "source": "judge",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "bucket.s3.amazonaws.com",
     "id": "judge-shared-host-builtin",
@@ -1212,9 +1212,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "anyone can rent a name like this host; who controls it is not clear",
+      "reason": "judge unsure (anyone can rent a name like this host; who controls it is not clear); scores lean allow (allow 0.95, block 0.02), pressed for the process lifetime",
       "source": "judge",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "x.tenant.example",
     "id": "judge-shared-host-extra",
@@ -1272,9 +1272,9 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 0,
-      "reason": "this is the judge's own program; no fixed policy covers it, so it is left for you without asking the judge (asking would need this connection)",
+      "reason": "this is the judge's own program; it cannot be judged (asking would need this connection) and no fixed policy covers it; with no judge answer, Allow is pressed for the process lifetime",
       "source": "fallback",
-      "verdict": "leave"
+      "verdict": "allow"
     },
     "host": "www.site.example",
     "id": "judge-own-program",
@@ -1441,7 +1441,7 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "judge unsure (the program is not signed by Apple or a known developer; who it is is not clear); on_undecided = \"allow_all\" presses Allow for the process lifetime",
+      "reason": "judge unsure (the program is not signed by Apple or a known developer; who it is is not clear); scores lean allow (allow 0.95, block 0.02), pressed for the process lifetime",
       "source": "judge",
       "verdict": "allow"
     },
@@ -1501,7 +1501,7 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 1,
-      "reason": "the judge failed: gateway down; on_undecided = \"allow_all\" presses Allow for the process lifetime",
+      "reason": "the judge failed: gateway down; with no judge answer, Allow is pressed for the process lifetime",
       "source": "fallback",
       "verdict": "allow"
     },
@@ -1526,7 +1526,7 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 0,
-      "reason": "port 8443 is not judged and the address is a bare IP with no name to judge; on_undecided = \"allow_all\" presses Allow for the process lifetime",
+      "reason": "port 8443 is not judged and the address is a bare IP with no name to judge; with no judge answer, Allow is pressed for the process lifetime",
       "source": "fallback",
       "verdict": "allow"
     },
@@ -1586,7 +1586,7 @@
       "decided_without_judge": false,
       "expires_hours": null,
       "judge_calls": 0,
-      "reason": "this is the judge's own program; it cannot be judged (asking would need this connection) and no fixed policy covers it; on_undecided = \"allow_all\" presses Allow for the process lifetime",
+      "reason": "this is the judge's own program; it cannot be judged (asking would need this connection) and no fixed policy covers it; with no judge answer, Allow is pressed for the process lifetime",
       "source": "fallback",
       "verdict": "allow"
     },
