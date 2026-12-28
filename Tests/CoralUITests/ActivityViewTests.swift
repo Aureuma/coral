@@ -277,6 +277,9 @@ private func currentRule(uuid: String) -> [String: LuLuRule] {
                 == ActivityLayout(wideTable: false, inlineInspector: false))
         #expect(
             ActivityLayout.make(detailWidth: 1000, inspectorShown: true)
+                == ActivityLayout(wideTable: false, inlineInspector: true))
+        #expect(
+            ActivityLayout.make(detailWidth: 1100, inspectorShown: true)
                 == ActivityLayout(wideTable: true, inlineInspector: true))
         #expect(
             ActivityLayout.make(detailWidth: 739, inspectorShown: true).inlineInspector == false)

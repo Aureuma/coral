@@ -239,7 +239,7 @@ public struct ActivityRow: Identifiable, Equatable, Sendable {
 
 /// How the detail pane lays out at a measured width. The thresholds read the list pane
 /// itself, inspector included, never the window: a trailing inspector takes 300 pt and a
-/// separator, and the six-column table needs 680 pt beside it.
+/// separator, and the six-column table needs 760 pt beside it.
 public struct ActivityLayout: Equatable, Sendable {
     public var wideTable: Bool
     public var inlineInspector: Bool
@@ -250,11 +250,11 @@ public struct ActivityLayout: Equatable, Sendable {
     }
 
     /// Below a 740 pt detail pane the inspector opens as a sheet instead of trailing;
-    /// below 680 pt of list the table reflows to verdict, program and destination.
+    /// below 760 pt of list the table reflows to verdict, program and destination.
     public static func make(detailWidth: Double, inspectorShown: Bool) -> ActivityLayout {
         let inline = inspectorShown && detailWidth >= 740
         let listWidth = detailWidth - (inline ? 304 : 0)
-        return ActivityLayout(wideTable: listWidth >= 680, inlineInspector: inline)
+        return ActivityLayout(wideTable: listWidth >= 760, inlineInspector: inline)
     }
 }
 

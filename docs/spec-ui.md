@@ -95,7 +95,7 @@ preserves by stable id.
 
 Layout follows the measured detail-pane width, never the window: at 740 pt and above
 the 300 pt inspector trails, below it opens as a sheet; beside a trailing inspector the
-table is six columns at 680 pt of list and otherwise reflows to verdict, program and
+table is six columns at 760 pt of list and otherwise reflows to verdict, program and
 destination with source, time and rule on the destination's second line, filters stacked
 in two whole rows. No essential field hides and hosts never break mid-token.
 

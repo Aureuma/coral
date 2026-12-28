@@ -308,10 +308,11 @@ public struct ActivityView: View {
                     Text(row.destination)
                         .font(.callout.monospaced())
                         .lineLimit(1)
+                        .truncationMode(.tail)
                         .help(row.destination)
                         .accessibilityHidden(true)
                 }
-                .width(min: 190, ideal: 230)
+                .width(min: 200, ideal: 240)
                 TableColumn("Source") { row in
                     Text(row.source.word)
                         .accessibilityHidden(true)
@@ -346,17 +347,19 @@ public struct ActivityView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(row.accessibilityLabel)
                 }
-                .width(min: 130, ideal: 170)
+                .width(min: 120, ideal: 150)
                 TableColumn("Destination") { row in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.destination)
-                            .font(.callout.monospaced())
+                            .font(.caption.monospaced())
                             .lineLimit(1)
+                            .truncationMode(.tail)
                             .help(row.destination)
                         Text(row.detailLine)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .truncationMode(.middle)
                     }
                     .accessibilityHidden(true)
                     .gesture(
