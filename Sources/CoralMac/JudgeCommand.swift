@@ -28,8 +28,9 @@ public enum JudgeCommand {
     public static func notes(for policy: Policy) -> [String] {
         guard policy.onUndecided == .allowAll else { return [] }
         return [
-            "warning: on_undecided = \"allow_all\" allows for the process lifetime, even when unsure "
-                + "(unknown and unsigned programs get through)"
+            "warning: on_undecided = \"allow_all\" is kept for compatibility: when the judge cannot "
+                + "answer, Allow is pressed for the process lifetime (unknown and unsigned programs "
+                + "get through); unsure answers lean allow or block by score"
         ]
     }
 

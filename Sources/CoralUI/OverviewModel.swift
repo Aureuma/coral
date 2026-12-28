@@ -174,12 +174,9 @@ public struct OverviewPresentation: Equatable, Sendable {
             var text = "Judge unreachable since \(DisplayText.time(down))"
             if let error = report.judgeError { text += ": \(error)" }
             text += ". "
-            switch report.onUndecided {
-            case .allowAll:
-                text += "Under allow_all, undecided alerts may be allowed for the process lifetime."
-            case .leave, nil:
-                text += "Under leave, alerts wait and Coral retries."
-            }
+            text +=
+                "Alerts are still decided for the process lifetime: by the judge's leaning "
+                + "scores, or Allow when the judge cannot answer."
             problem(text, .judge)
         }
 

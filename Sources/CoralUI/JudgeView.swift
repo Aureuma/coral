@@ -212,7 +212,9 @@ public struct JudgeView: View {
             fact("Timeout", "\(policy.judge.timeoutSeconds) seconds")
             fact(
                 "When nothing decides",
-                policy.onUndecided == .leave ? "leave" : "allow_all")
+                policy.onUndecided == .leave
+                    ? "leave (kept; never leaves an alert open)"
+                    : "allow_all (kept; never leaves an alert open)")
             Button("Edit Policy…") { store.showPolicyEditor = true }
                 .buttonStyle(.glass)
                 .controlSize(.small)
@@ -237,9 +239,8 @@ public struct JudgeView: View {
                     .textSelection(.enabled)
             }
             Text(
-                policy.onUndecided == .allowAll
-                    ? "Under allow_all, undecided alerts may be allowed for one hour on failure or 23 hours when unsure."
-                    : "Under leave, alerts wait and Coral retries."
+                "Alerts are still decided for the process lifetime: by the judge's leaning "
+                    + "scores, or Allow when the judge cannot answer."
             )
             .textSelection(.enabled)
         }

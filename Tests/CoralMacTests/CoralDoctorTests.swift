@@ -170,6 +170,8 @@ import Testing
         #expect(!text.contains("problem:"))
         #expect(!text.contains("doctor found"))
         #expect(text.contains("ok: LuLu passive mode is off"))
+        #expect(text.contains("hint: the policy loads; on_undecided = \"leave\""))
+        #expect(text.contains("never-leave rule"))
         let asked = judge.state.value.asked
         #expect(asked.count == 1)
         #expect(asked.first?.first?.program == "coral doctor")

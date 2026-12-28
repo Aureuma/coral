@@ -171,7 +171,8 @@ private func message(_ body: () throws -> CommandOutput) -> String {
         let output = try home.check(try home.file("new.toml", second))
 
         let text = output.lines.joined(separator: "\n")
-        #expect(text.contains("left open for you"))
+        #expect(text.contains("no alert is left open"))
+        #expect(text.contains("never-leave"))
         #expect(
             text.contains(
                 "programs allowed:\n  allow[0] tool may reach its host: ~/tools/tool and signer "

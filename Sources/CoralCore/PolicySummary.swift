@@ -5,8 +5,11 @@ extension Policy {
     public func summary(home: String) -> [String] {
         var lines = [
             onUndecided == .leave
-                ? "when nothing decides: the alert is left open for you (on_undecided = \"leave\")"
-                : "when nothing decides: Allow is pressed for the process lifetime "
+                ? "when nothing decides: scores lean allow or block, or Allow when the judge cannot "
+                    + "answer, for the process lifetime; no alert is left open "
+                    + "(on_undecided = \"leave\", kept for compatibility under the never-leave rule)"
+                : "when nothing decides: scores lean allow or block, or Allow when the judge cannot "
+                    + "answer, for the process lifetime; no alert is left open "
                     + "(on_undecided = \"allow_all\")",
             statement.isEmpty
                 ? "statement for the judge: none"
@@ -45,8 +48,8 @@ extension Policy {
         var warnings: [String] = []
         if onUndecided == .allowAll {
             warnings.append(
-                "on_undecided = \"allow_all\" lets unknown and unsigned programs through, also when "
-                    + "the judge fails")
+                "on_undecided = \"allow_all\": when the judge cannot answer, Allow is pressed for "
+                    + "the process lifetime, also for unknown and unsigned programs")
         }
         for (name, entries) in [("allow", allow), ("block", block)] {
             for (number, entry) in entries.enumerated()
