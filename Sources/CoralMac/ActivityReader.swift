@@ -32,7 +32,22 @@ public enum ActivityReader {
         return result
     }
 
-    private static func tail(url: URL, limit: Int) throws -> RecentAlerts {
+    /// Every decision in the current log and its rotated predecessor, newest first, with the
+    /// malformed lines counted across both. For screens that filter and page the whole set.
+    public static func all(paths: CoralPaths) throws -> RecentAlerts {
+        let current = paths.decisionLog
+        return try all(current: current, rotated: RotatingFile(url: current).oldURL)
+    }
+
+    public static func all(current: URL, rotated: URL) throws -> RecentAlerts {
+        var result = try tail(url: current, limit: nil)
+        let older = try tail(url: rotated, limit: nil)
+        result.records += older.records
+        result.damagedLines += older.damagedLines
+        return result
+    }
+
+    private static func tail(url: URL, limit: Int?) throws -> RecentAlerts {
         var result = RecentAlerts()
         let file = Darwin.open(url.path(percentEncoded: false), O_RDONLY | O_CLOEXEC)
         guard file >= 0 else {
@@ -62,13 +77,14 @@ public enum ActivityReader {
             suffix = chunk + suffix
             let parsed = parse(suffix, endsWithNewline: endsWithNewline, limit: limit, decoder: decoder)
             result = parsed
-            if parsed.records.count >= limit || remaining == 0 { return result }
+            if let limit, parsed.records.count >= limit { return result }
+            if remaining == 0 { return result }
         }
         return result
     }
 
     private static func parse(
-        _ suffix: Data, endsWithNewline: Bool, limit: Int, decoder: JSONDecoder
+        _ suffix: Data, endsWithNewline: Bool, limit: Int?, decoder: JSONDecoder
     ) -> RecentAlerts {
         var result = RecentAlerts()
         var data = suffix
@@ -79,7 +95,7 @@ public enum ActivityReader {
         }
         let lines = data.split(separator: UInt8(ascii: "\n"))
         for line in lines.reversed() {
-            if result.records.count >= limit { break }
+            if let limit, result.records.count >= limit { break }
             guard let record = try? decoder.decode(LogRecord.self, from: Data(line)) else {
                 result.damagedLines += 1
                 continue

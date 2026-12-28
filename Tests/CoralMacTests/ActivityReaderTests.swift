@@ -82,4 +82,33 @@ private func line(verdict: String, program: String, ts: Int, source: String = "p
 
         #expect(recent.records.map(\.verdict) == [.block])
     }
+
+    @Test("all reads both files whole, newest first, damaged summed across the rotation")
+    func allAcrossRotation() throws {
+        let folder = try TemporaryFolder()
+        let current = folder.url.appending(path: "listen-log.jsonl")
+        let rotated = folder.url.appending(path: "listen-log.jsonl.1")
+        try Data(
+            (line(verdict: "allow", program: "/opt/newer", ts: 30) + "\nbroken\n").utf8
+        ).write(to: current)
+        try Data(
+            (line(verdict: "notice", program: "/opt/notice", ts: 25, source: "listener") + "\n"
+                + line(verdict: "block", program: "/opt/older", ts: 20) + "\n{\"ts\":19,\"verdict\":\"blo")
+                .utf8
+        ).write(to: rotated)
+
+        let all = try ActivityReader.all(current: current, rotated: rotated)
+
+        #expect(all.records.map(\.program) == ["/opt/newer", "/opt/older"])
+        #expect(all.damagedLines == 1)
+    }
+
+    @Test("all on missing files reads as empty")
+    func allMissing() throws {
+        let folder = try TemporaryFolder()
+        let current = folder.url.appending(path: "listen-log.jsonl")
+        let rotated = current.appendingPathExtension("1")
+
+        #expect(try ActivityReader.all(current: current, rotated: rotated) == RecentAlerts())
+    }
 }

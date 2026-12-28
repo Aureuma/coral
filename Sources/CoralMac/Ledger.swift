@@ -40,7 +40,7 @@ public final class Ledger: LedgerStore {
           entry_id INTEGER);
         """
 
-    private static let entryColumns = "id, rule_json, decision_json, decided, last_tried, applied"
+    static let entryColumns = "id, rule_json, decision_json, decided, last_tried, applied"
     static let lookup = """
         SELECT \(entryColumns) FROM entries INDEXED BY entries_lookup_idx
         WHERE identity_key = ? AND identity_host = ? AND identity_port = ?
@@ -425,7 +425,7 @@ public final class Ledger: LedgerStore {
             ])
     }
 
-    private static func entry(_ row: Database.Row) throws -> LedgerEntry {
+    static func entry(_ row: Database.Row) throws -> LedgerEntry {
         LedgerEntry(
             id: row.integer(0),
             rule: try value(StoredRule.self, row.text(1)).rule,
@@ -433,18 +433,18 @@ public final class Ledger: LedgerStore {
             decided: row.date(3), lastTried: row.date(4), applied: row.integer(5) != 0)
     }
 
-    private static func word(_ verdict: Verdict) -> String {
+    static func word(_ verdict: Verdict) -> String {
         verdict == .leave ? "ask" : verdict.rawValue
     }
 
     /// Compact and with plain slashes, because the signer's text is part of an entry's identity.
-    private static func json(_ value: some Encodable) throws -> String {
+    static func json(_ value: some Encodable) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return String(decoding: try encoder.encode(value), as: UTF8.self)
     }
 
-    private static func value<Value: Decodable>(_ type: Value.Type, _ json: String) throws -> Value {
+    static func value<Value: Decodable>(_ type: Value.Type, _ json: String) throws -> Value {
         try JSONDecoder().decode(type, from: Data(json.utf8))
     }
 }
@@ -452,7 +452,7 @@ public final class Ledger: LedgerStore {
 // MARK: - Stored forms
 
 /// `scores_json` and the `scores` of `decision_json`: all four numbers, or an empty object for none.
-private struct StoredScores: Codable {
+struct StoredScores: Codable {
     var scores: Scores?
 
     private enum Key: CodingKey { case telemetry, forbidden, expected, known }
@@ -480,7 +480,7 @@ private struct StoredScores: Codable {
     }
 }
 
-private struct StoredDecision: Codable {
+struct StoredDecision: Codable {
     var verdict, source, reason: String
     var scores: StoredScores?
     var basis: String?
@@ -511,7 +511,7 @@ private struct StoredDecision: Codable {
 }
 
 /// `rule_json`. Keys of older versions that Coral does not use are ignored.
-private struct StoredRule: Codable {
+struct StoredRule: Codable {
     var rule: LuLuRule
 
     private enum Key: String, CodingKey {
@@ -613,7 +613,7 @@ private struct StoredRule: Codable {
 // MARK: - SQLite
 
 /// The few calls of the system library that the ledger needs.
-private final class Database {
+final class Database {
     enum Value {
         case integer(Int64)
         case text(String)
@@ -637,9 +637,10 @@ private final class Database {
     let handle: OpaquePointer
 
     /// The file must exist.
-    init(_ path: String) throws {
+    init(_ path: String, readOnly: Bool = false) throws {
         var handle: OpaquePointer?
-        let code = sqlite3_open_v2(path, &handle, SQLITE_OPEN_READWRITE, nil)
+        let flags = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE
+        let code = sqlite3_open_v2(path, &handle, Int32(flags), nil)
         guard code == SQLITE_OK, let handle else {
             sqlite3_close_v2(handle)
             throw LedgerError(description: "cannot open the ledger: \(String(cString: sqlite3_errstr(code)))")
