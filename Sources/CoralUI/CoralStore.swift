@@ -17,7 +17,13 @@ public enum JudgeTestState: Equatable, Sendable {
 @MainActor
 @Observable
 public final class CoralStore {
-    public var section: CoralSection = .overview
+    /// User-defaults keys for the Settings window's own preference and the section it restores.
+    public static let startOnLastSectionKey = "startOnLastSection"
+    public static let lastSectionKey = "lastSection"
+
+    public var section: CoralSection = .overview {
+        didSet { sectionDefaults.set(section.rawValue, forKey: Self.lastSectionKey) }
+    }
     public var snapshot: OverviewSnapshot?
     public private(set) var isLoading = false
     public var loadError: String?
@@ -76,6 +82,7 @@ public final class CoralStore {
     private let healthClient: any HealthReading
     private let helpClient: any HelpReading
     private let policyEditorClient: any PolicyEditorReading
+    private let sectionDefaults: UserDefaults
     private var generation = 0
     private var activityGeneration = 0
     private var rulesGeneration = 0
@@ -96,7 +103,8 @@ public final class CoralStore {
         judgeClient: any JudgeReading = LiveJudgeClient(),
         healthClient: any HealthReading = LiveHealthClient(),
         helpClient: any HelpReading = LiveHelpClient(),
-        policyEditorClient: any PolicyEditorReading = LivePolicyEditorClient()
+        policyEditorClient: any PolicyEditorReading = LivePolicyEditorClient(),
+        sectionDefaults: UserDefaults = .standard
     ) {
         self.client = client
         self.activityClient = activityClient
@@ -105,6 +113,13 @@ public final class CoralStore {
         self.healthClient = healthClient
         self.helpClient = helpClient
         self.policyEditorClient = policyEditorClient
+        self.sectionDefaults = sectionDefaults
+        if sectionDefaults.bool(forKey: Self.startOnLastSectionKey),
+            let raw = sectionDefaults.string(forKey: Self.lastSectionKey),
+            let restored = CoralSection(rawValue: raw)
+        {
+            section = restored
+        }
     }
 
     /// Whether the draft differs from what is on disk (or the starter when missing).
