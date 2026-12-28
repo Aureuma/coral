@@ -353,13 +353,16 @@ public struct ActivityView: View {
                         Text(row.destination)
                             .font(.caption.monospaced())
                             .lineLimit(1)
-                            .truncationMode(.tail)
+                            .truncationMode(.middle)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .help(row.destination)
                         Text(row.detailLine)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .truncationMode(.middle)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .help(row.detailLine)
                     }
                     .accessibilityHidden(true)
                     .gesture(

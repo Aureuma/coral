@@ -87,6 +87,10 @@ private func currentRule(uuid: String) -> [String: LuLuRule] {
             [try recent(extra: ",\"rule_uuid\":\"rule-1\"")]).first
         #expect(row?.detailLine == "Policy · 10:01:52 · Created by Coral")
         #expect(row?.accessibilityLabel.contains("Created by Coral") == true)
+        let none = ActivityModel.recentRows(
+            [try recent(verdict: "left", source: "fallback")]).first
+        #expect(none?.detailLine == "Fallback · 10:01:52 · No evidence")
+        #expect(none?.ruleWord == "No evidence of a rule")
     }
 
     @Test("rule evidence: created, confirmed from a saved id alone, none, and empty ids absent")

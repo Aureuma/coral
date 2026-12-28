@@ -199,7 +199,12 @@ public struct ActivityRow: Identifiable, Equatable, Sendable {
     public var ruleWord: String
     public var ruleSymbol: String
     /// The narrow row's second line: source, time and rule status under the destination.
-    public var detailLine: String { "\(source.word) · \(timeWord) · \(ruleWord)" }
+    /// The longest rule status shortens here so the line fits its column; the full status
+    /// stays in `ruleWord`, the announcement and the inspector.
+    public var detailLine: String {
+        let rule = ruleWord == RuleEvidence.none.word ? "No evidence" : ruleWord
+        return "\(source.word) · \(timeWord) · \(rule)"
+    }
     public var accessibilityLabel: String
     public var recordIndex: Int?
     public var entryIndex: Int?
