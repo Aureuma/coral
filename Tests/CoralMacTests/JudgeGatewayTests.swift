@@ -713,7 +713,10 @@ struct JudgeGatewayTests {
                 return outcomes
             }
         }
-        try #require(await rig.waitUntil { rig.requests().count >= 4 })
+        try #require(await rig.waitUntil(.seconds(10)) { rig.requests().count >= 8 })
+        // Every entry is asked before the clock moves: one timeout sleeper per
+        // entry on the fake clock, plus the gateway's idle sleeper.
+        await clock.waitForSleepers(36)
         clock.advance(by: .seconds(30))
         clock.advance(by: .milliseconds(200))
         try #require(await rig.waitUntil(.seconds(10)) { rig.requests().count >= 8 })
@@ -721,7 +724,15 @@ struct JudgeGatewayTests {
         clock.advance(by: .milliseconds(200))
         clock.advance(by: .seconds(20))
         clock.advance(by: .milliseconds(200))
-        try #require(await rig.waitUntil(.seconds(10)) { done.value == 35 })
+        // The one resend after a process exit gets a fresh queue window
+        // (spec §3.4), so keep advancing until every caller is decided.
+        var advances = 0
+        while done.value < 35, advances < 20 {
+            clock.advance(by: .seconds(10))
+            _ = await rig.waitUntil(.seconds(2)) { done.value == 35 }
+            advances += 1
+        }
+        try #require(done.value == 35)
         var failed30 = 0
         var failed40 = 0
         for task in tasks {
@@ -729,9 +740,16 @@ struct JudgeGatewayTests {
             if failedText(of: outcomes[0])?.contains("30s") == true { failed30 += 1 }
             if failedText(of: outcomes[0])?.contains("40s") == true { failed40 += 1 }
         }
-        #expect(failed30 == 8)
-        #expect(failed40 == 27)
-        #expect(rig.requests().count == 8)
+        // The first batch of 8 was sent before the clock moved, so 8 fail at the
+        // sent wait. Once all 8 are overdue the process is ended and waiting
+        // requests go to a new one (spec §3.4, C10.17): if that batch is sent
+        // before the 40s queue deadline, its 8 fail at the sent wait too, and
+        // a line sent to a process that is then killed may go unread. Never a
+        // third batch: everything still queued expiring at 40s is unsent.
+        #expect(failed30 + failed40 == 35)
+        #expect((8...16).contains(failed30))
+        #expect((19...27).contains(failed40))
+        #expect((8...16).contains(rig.requests().count))
         await rig.gateway.shutdown()
     }
 
