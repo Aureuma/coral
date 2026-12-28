@@ -1,7 +1,7 @@
 # UI spec (first slice)
 
 The window is the same locally signed `coral` app the listener runs in. This slice ships
-the launch boundary and the Overview section; Activity, Rules, Judge, Permissions & Health
+the launch boundary, the Overview section and Activity; Rules, Judge, Permissions & Health
 and Updates & Help follow in that order and are placeholders until they land.
 
 ## Launch route
@@ -69,6 +69,53 @@ mismatch results, each paired with its word. A nonempty `rule_uuid` reads "Creat
 Coral"; a `saved_rule_uuid` alone reads "Confirmed rule"; otherwise "No evidence of a
 rule". Nothing infers a press from an intent, an applied mark or reason text.
 
+## Activity
+
+Activity (`ActivityView`, `DecisionInspector`, `ActivityModel`) keeps the two timelines
+separate with a segmented picker and separate counts ("N events · M saved decisions").
+Recent alerts read every `listen-log.jsonl` and `.1` line through `ActivityReader.all`,
+newest first, notices excluded; damaged complete lines are counted and reported while
+valid lines stay, and a partial trailing line waits uncounted. Saved decisions read
+`coral.db` read-only through `LedgerReader` (no creation, migration or permission
+change), ordered by decided time then id descending like `coral log`; stored `ask`
+reads as Left and legacy `failure` as Fallback. The inspector lists an entry's
+`history` in insertion order like `coral log ID`; a history row is a state change,
+not necessarily a new alert.
+
+Every row shows verdict symbol and word (`checkmark.circle` Allow, `xmark.octagon`
+Block, `hand.raised` Left, `minus.circle` Closed, `exclamationmark.triangle` for
+unconfirmed and mismatch), program, host:port, source (Policy, Judge, Owner rule,
+Fallback, Listener, Program ended), local time and rule status. Program/path and host
+texts and the verdict and source menus combine with AND over the whole segment; each
+segment offers only its own verdicts and sources, defaults are All, Clear Filters
+resets, and any change resets paging to 100 rows a page. Rows announce outcome,
+program, destination, source, time and rule status to VoiceOver. Return or double-click
+opens the details; Escape dismisses the sheet and keeps the selection, which refresh
+preserves by stable id.
+
+Layout follows the measured detail-pane width, never the window: at 740 pt and above
+the 300 pt inspector trails, below it opens as a sheet; beside a trailing inspector the
+table is six columns at 680 pt of list and otherwise reflows to verdict, program and
+destination with source, time and rule on the destination's second line, filters stacked
+in two whole rows. No essential field hides and hosts never break mid-token.
+
+The inspector shows reason, path, destination, signer where recorded, duration,
+expiry, timings and, when recorded, the four judge scores as labeled bars (Telemetry,
+Forbidden by policy, Expected for this program, Known host); a judge source without
+scores says "Not recorded.", like every other missing value. Rule evidence never
+overclaims: a nonempty `rule_uuid` reads "Created by Coral", a `saved_rule_uuid` alone
+"Confirmed rule"; on saved rows only an id recorded as Coral's own reads as created,
+a recorded id in the current LuLu rules reads as confirmed, a recorded id missing
+there as "Absent now", unreadable evidence as "Unknown" and no recorded id as "No
+evidence of a rule", with `applied` shown separately from the verdict. Segments link
+by `ledger_id` only when present. "No matching decisions" with Clear Filters stays
+separate from empty timelines and from damaged sources, which keep their valid lines
+beside a retry.
+
+Overview's missing LuLu access is a dedicated banner (not only a problem row): the
+fresh-report `missing` word shows its own card with the fix and a button to
+Permissions & Health, and blocks turning on.
+
 ## Acceptance cases
 
 Launch (`LaunchRouteTests`): UI-LR-1 any argument is the command line; UI-LR-2 a bare
@@ -90,3 +137,15 @@ touches the switch while blocked, turning off writes once at once.
 Recent alerts (`ActivityReaderTests`): UI-RA-1 newest first across rotation with notices
 excluded; UI-RA-2 malformed lines counted, valid lines kept; UI-RA-3 a partial trailing
 line dropped uncounted; UI-RA-4 missing files read as empty.
+Activity (`ActivityViewTests`): UI-ACT-1 verdict words, symbols, groups and sources for
+every outcome; UI-ACT-2 combined program, host, verdict and source filters with AND and
+per-segment choices; UI-ACT-3 paging by 100 with range text, page clamping and page
+lookup by row; UI-ACT-4 separate recent and saved rows, stored ask as Left, applied
+apart from the verdict; UI-ACT-5 rule evidence (created, confirmed, absent now,
+unknown, none; empty ids absent); UI-ACT-6 detail-pane layout thresholds; UI-ACT-7
+score wording and clamping; UI-ACT-8 store activity refresh and history load, failure
+and forced retry; UI-ACT-9 identical twin lines stay separately selectable and a
+selection restores by stable id. UI-OV-3 also covers the dedicated missing-access
+banner text. The read-only ledger itself is covered by `LedgerReaderTests` (UI-LR-5:
+ordered entries and history, missing reads empty without creating, damaged throws,
+reads change nothing, pre-`coral_rules` ledgers still read).
