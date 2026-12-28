@@ -49,15 +49,8 @@ struct CoralCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About Coral") { openWindow(id: "about") }
-            SettingsLink {
-                Text("Settings…")
-            }
-            .keyboardShortcut(",", modifiers: .command)
-            Divider()
-            Button("Quit Coral") { NSApp.terminate(nil) }
-                .keyboardShortcut("q", modifiers: .command)
         }
-        CommandMenu("View") {
+        CommandGroup(after: .toolbar) {
             ForEach(Array(CoralSection.allCases.enumerated()), id: \.offset) { index, section in
                 Button(section.title) { store.section = section }
                     .keyboardShortcut(
@@ -70,7 +63,7 @@ struct CoralCommands: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(store.section != .activity && store.section != .rules)
         }
-        CommandMenu("Help") {
+        CommandGroup(replacing: .help) {
             Button("Coral Help") { store.section = .help }
             Link(
                 "Policy Guide",
