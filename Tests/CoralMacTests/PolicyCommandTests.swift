@@ -139,13 +139,13 @@ private func message(_ body: () throws -> CommandOutput) -> String {
 
     @Test func aVersionUnderTestDoesNotWriteThePolicy() throws {
         let home = try Home()
-        let app = home.folder.url.appending(path: "Pebble Cove.app")
+        let app = home.folder.url.appending(path: "Coral.app")
         try home.file(
-            "Pebble Cove.app/Contents/Info.plist",
+            "Coral.app/Contents/Info.plist",
             "<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key>"
                 + "<string>com.shi-on.coral</string></dict></plist>")
         try home.file(
-            "Pebble Cove.app/Contents/Library/LaunchAgents/job.plist",
+            "Coral.app/Contents/Library/LaunchAgents/job.plist",
             "<plist version=\"1.0\"><dict><key>ProgramArguments</key><array><string>coral</string>"
                 + "<string>listen</string><string>--data-dir</string><string>/tmp/next</string>"
                 + "</array></dict></plist>")

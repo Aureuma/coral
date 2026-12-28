@@ -359,4 +359,4 @@ Also run the fixtures in `Tests/Fixtures/`; they are the combined cases.
 | C14.51 | install over a Coral in `~/Applications`, switched on | new app in `/Applications`, old one gone, one job, same policy and switch, no old link |
 | C14.52 | the same, but the folder is not writable | stops before any change, names `--app` |
 | C14.53 | a move refused for another team, a registration that fails, or a run broken off at any swap step | the old app stays or the next install finishes the move |
-| C14.54 | the installed bundle | `Coral.icns` at every size, named by `CFBundleIconFile` |
+| C14.54 | the installed bundle | `Coral.icns` at every size, named by `CFBundleIconFile`; `CFBundleName` and `CFBundleDisplayName` are `Coral` |

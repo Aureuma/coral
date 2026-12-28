@@ -892,7 +892,7 @@ private struct Crash: Error {}
         #expect(try CoralInstaller.checkSource(layout: layout, running: nil, homebrew: copy) == nil)
     }
 
-    @Test("C14.29: a second installation under another name touches neither the first job nor its data")
+    @Test("C14.29: a second installation in another folder touches neither the first job nor its data")
     func secondInstallationLeavesFirstAlone() throws {
         let folder = try TemporaryFolder()
         let home = folder.url
@@ -912,8 +912,8 @@ private struct Crash: Error {}
         let finalCounts = (finalDriver.state.value.registerCalls, finalDriver.state.value.unregisterCalls)
 
         let next = InstallLayout(
-            app: home.appending(path: "Applications/Pebble Cove.app"),
-            dataDirectory: home.appending(path: "pebble-data"), makeLink: false)
+            app: home.appending(path: "TestApplications/Coral.app"),
+            dataDirectory: home.appending(path: "test-data"), makeLink: false)
         let nextDriver = FakeServiceDriver()
         let second = makeInstaller(
             home: home, layout: next, driver: nextDriver,
@@ -930,7 +930,7 @@ private struct Crash: Error {}
 
         #expect(try binaryText(at: next) == "next")
         #expect(try switchIsOn(home: home, layout: next) == false)
-        #expect(next.serviceLabel == "com.shi-on.coral.listener-pebble-cove")
+        #expect(next.serviceLabel == "com.shi-on.coral.listener-coral")
         let plistData = try Data(
             contentsOf: next.app.appending(
                 path: "Contents/Library/LaunchAgents/\(next.servicePlistName)"))

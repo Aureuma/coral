@@ -6,14 +6,16 @@ import Security
 
 /// Identifiers every Coral bundle carries.
 public enum CoralBundle {
+    public static let name = "Coral"
     public static let identifier = "com.shi-on.coral"
     public static let executableName = "coral"
     public static let finalServiceLabel = "com.shi-on.coral.listener"
 }
 
 /// Where one installation goes. The final layout is `/Applications/Coral.app` with the default
-/// data folder and the `coral` link. A test layout uses another app name, its own `--data-dir`
-/// and no link, so its job and data never collide with the version in use.
+/// data folder and the `coral` link. A non-final layout (a test layout or a custom `--app`
+/// path) has its own `--data-dir` and no link, so its job and data never collide with the
+/// version in use.
 public struct InstallLayout: Equatable, Sendable {
     public let app: URL
     public let dataDirectory: URL?
@@ -633,7 +635,8 @@ public struct AppBundleInstaller: Sendable {
         [
             "CFBundleIdentifier": CoralBundle.identifier,
             "CFBundleExecutable": CoralBundle.executableName,
-            "CFBundleName": layout.bundleStem,
+            "CFBundleName": CoralBundle.name,
+            "CFBundleDisplayName": CoralBundle.name,
             "CFBundleIconFile": AppIcon.fileName,
             "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": CoralVersion.current,

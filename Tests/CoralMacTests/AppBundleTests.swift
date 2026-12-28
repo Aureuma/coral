@@ -102,6 +102,8 @@ private struct Crash: Error {}
         let info = try plist(at: layout.app.appending(path: "Contents/Info.plist"))
         #expect(info["CFBundleIdentifier"] as? String == "com.shi-on.coral")
         #expect(info["CFBundleExecutable"] as? String == "coral")
+        #expect(info["CFBundleName"] as? String == "Coral")
+        #expect(info["CFBundleDisplayName"] as? String == "Coral")
         #expect(info["CFBundlePackageType"] as? String == "APPL")
         #expect(info["CFBundleShortVersionString"] as? String == CoralVersion.current)
         #expect(info["CFBundleVersion"] as? String == CoralVersion.current)
@@ -166,12 +168,12 @@ private struct Crash: Error {}
         let folder = try TemporaryFolder()
         let data = folder.url.appending(path: "data")
         let layout = InstallLayout(
-            app: folder.url.appending(path: "Pebble Cove.app"), dataDirectory: data, makeLink: false)
+            app: folder.url.appending(path: "Coral.app"), dataDirectory: data, makeLink: false)
         try install(layout, signer: FakeSigner(), content: "next", in: folder)
 
         let service = try plist(
             at: layout.app.appending(path: "Contents/Library/LaunchAgents/\(layout.servicePlistName)"))
-        #expect(service["Label"] as? String == "com.shi-on.coral.listener-pebble-cove")
+        #expect(service["Label"] as? String == "com.shi-on.coral.listener-coral")
         #expect(
             service["ProgramArguments"] as? [String]
                 == ["coral", "listen", "--data-dir", data.path()])
