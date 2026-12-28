@@ -75,3 +75,79 @@ public struct LiveOverviewClient: OverviewReading {
         }.value
     }
 }
+
+/// One read of everything Activity shows. Each source carries its own problem, so a
+/// damaged log or ledger never hides the other timeline. `coralRuleIDs` and
+/// `currentRules` stay nil when their source could not be read; rule evidence that
+/// needs them then reads as unknown instead of guessed.
+public struct ActivitySnapshot: Sendable {
+    public var recent = RecentAlerts()
+    public var recentProblem: String?
+    public var saved: [LedgerEntry] = []
+    public var savedProblem: String?
+    /// True when there is no ledger file at all, as opposed to an empty or damaged one.
+    public var savedMissing = false
+    public var coralRuleIDs: Set<String>?
+    public var currentRules: [String: LuLuRule]?
+    public var currentRulesProblem: String?
+
+    public init() {}
+}
+
+/// The typed operations Activity calls, through the same readers the commands use.
+public protocol ActivityReading: Sendable {
+    func snapshot() async throws -> ActivitySnapshot
+    func history(_ entryID: Int64) async throws -> [LedgerHistory]
+}
+
+/// The real Activity client: every listener event through `ActivityReader`, saved
+/// decisions and their history read-only through `LedgerReader`, and the current LuLu
+/// rule ids for evidence. Nothing here writes, creates or presses.
+public struct LiveActivityClient: ActivityReading {
+    public init() {}
+
+    public func snapshot() async throws -> ActivitySnapshot {
+        try await Task.detached(priority: .utility) {
+            let context = try CommandContext.build(dataDirectory: nil)
+            let paths = context.paths
+            var snapshot = ActivitySnapshot()
+            do {
+                snapshot.recent = try ActivityReader.all(paths: paths)
+            } catch {
+                snapshot.recentProblem = DisplayText.clean("\(error)")
+            }
+            let exists = FileManager.default.fileExists(
+                atPath: paths.database.path(percentEncoded: false))
+            snapshot.savedMissing = !exists
+            if exists {
+                do {
+                    snapshot.saved = try LedgerReader.entries(at: paths.database)
+                } catch {
+                    snapshot.savedProblem = DisplayText.clean("\(error)")
+                }
+                do {
+                    snapshot.coralRuleIDs = try LedgerReader.coralRuleIDs(at: paths.database)
+                } catch {
+                    snapshot.coralRuleIDs = nil
+                }
+            }
+            do {
+                let rules = try LuLuRulesFile(path: paths.luluRules.path).rules()
+                var byID: [String: LuLuRule] = [:]
+                for rule in rules where byID[rule.uuid] == nil { byID[rule.uuid] = rule }
+                snapshot.currentRules = byID
+            } catch {
+                snapshot.currentRules = nil
+                snapshot.currentRulesProblem = DisplayText.clean("\(error)")
+            }
+            return snapshot
+        }.value
+    }
+
+    public func history(_ entryID: Int64) async throws -> [LedgerHistory] {
+        try await Task.detached(priority: .utility) {
+            let context = try CommandContext.build(dataDirectory: nil)
+            return try LedgerReader.history(entryID: entryID, at: context.paths.database)
+        }.value
+    }
+}

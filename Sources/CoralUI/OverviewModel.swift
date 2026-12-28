@@ -38,6 +38,9 @@ public struct OverviewPresentation: Equatable, Sendable {
     public var switchOn: Bool?
     public var problems: [OverviewProblem] = []
     public var facts: [OverviewFact] = []
+    /// The dedicated missing-access banner text, when the fresh listener report says
+    /// LuLu access is missing. The same fact also appears in `problems`.
+    public var missingAccessText: String?
 
     public init() {}
 
@@ -116,9 +119,9 @@ public struct OverviewPresentation: Equatable, Sendable {
         case "granted":
             break
         case "missing":
-            problem(
-                "LuLu access is missing. Grant it in Permissions & Health, then refresh.", .health,
-                blocks: true)
+            let text = "LuLu access is missing. Grant it in Permissions & Health, then refresh."
+            presentation.missingAccessText = text
+            problem(text, .health, blocks: true)
         default:
             problem(
                 "LuLu access is unknown until a fresh listener report confirms it.", .health, blocks: true)

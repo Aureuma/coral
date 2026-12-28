@@ -1,3 +1,4 @@
+import CoralCore
 import Foundation
 import Observation
 
@@ -13,12 +14,27 @@ public final class CoralStore {
     public private(set) var switchBusy = false
     /// A journal warning from the last switch write, shown until the next refresh settles it.
     public var switchWarning: String?
+    /// Whether the Activity and Rules inspector is wanted, inline or as a sheet.
+    public var inspectorShown = true
+    /// The last Activity read, kept separate from the Overview snapshot.
+    public var activity: ActivitySnapshot?
+    public private(set) var activityLoading = false
+    /// Per-entry history already read for inspectors, and why one could not be read.
+    public private(set) var histories: [Int64: [LedgerHistory]] = [:]
+    public private(set) var historyProblems: [Int64: String] = [:]
 
     private let client: any OverviewReading
+    private let activityClient: any ActivityReading
     private var generation = 0
+    private var activityGeneration = 0
+    private var historyInFlight: Set<Int64> = []
 
-    public init(client: any OverviewReading = LiveOverviewClient()) {
+    public init(
+        client: any OverviewReading = LiveOverviewClient(),
+        activityClient: any ActivityReading = LiveActivityClient()
+    ) {
         self.client = client
+        self.activityClient = activityClient
     }
 
     public var presentation: OverviewPresentation {
@@ -86,5 +102,46 @@ public final class CoralStore {
         }
         await refresh()
         return true
+    }
+
+    /// Reads both timelines for Activity, coalesced by generation like the Overview
+    /// refresh. Cached histories belong to the old read, so they reload on demand.
+    public func refreshActivity() async {
+        activityGeneration += 1
+        let mine = activityGeneration
+        activityLoading = true
+        defer {
+            if mine == activityGeneration { activityLoading = false }
+        }
+        do {
+            let fresh = try await activityClient.snapshot()
+            guard mine == activityGeneration else { return }
+            activity = fresh
+            histories = [:]
+            historyProblems = [:]
+        } catch {
+            guard mine == activityGeneration else { return }
+            loadError = "\(error)"
+        }
+    }
+
+    /// Refreshes Overview and Activity together, for the window Refresh actions.
+    public func refreshAll() async {
+        await refresh()
+        await refreshActivity()
+    }
+
+    /// Reads one entry's history for its inspector, once until forced. A failure is
+    /// kept per entry so the inspector can offer a retry without losing the entry.
+    public func loadHistory(_ entryID: Int64, force: Bool = false) async {
+        if !force, histories[entryID] != nil || historyInFlight.contains(entryID) { return }
+        historyInFlight.insert(entryID)
+        defer { historyInFlight.remove(entryID) }
+        do {
+            histories[entryID] = try await activityClient.history(entryID)
+            historyProblems[entryID] = nil
+        } catch {
+            historyProblems[entryID] = "\(error)"
+        }
     }
 }
