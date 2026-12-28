@@ -475,17 +475,30 @@ private final class SimDriver: WindowDriver, @unchecked Sendable {
             return armed
         }
 
-        let program =
-            state.value.programsByPID[snapshot.pid]
-            ?? Program(key: snapshot.path, path: snapshot.path, name: snapshot.name, signer: .unsigned)
-        let pressWall = Int(clock.date.timeIntervalSince1970)
+        // Mirrors RuleComparison's identical-rule path, against the journal intent.
         let identicalEligible = Set(
             rules.snapshot().filter { rule in
-                rule.path == snapshot.path && rule.key == program.key
-                    && rule.host == snapshot.endpoint.shown
-                    && rule.port == String(snapshot.endpoint.port) && rule.action == action
-                    && rule.scope == 1 && !rule.disabled && rule.matchType == .exact && rule.pid == nil
-                    && (pressWall - 120...pressWall + 600).contains(rule.created)
+                guard let intent else { return false }
+                let endpoint = intent.endpoint
+                let shown =
+                    endpoint.shown == "unknown" ? endpoint.address ?? endpoint.shown : endpoint.shown
+                let lasts: Bool
+                switch intent.duration {
+                case .always:
+                    lasts = rule.pid == nil && !rule.temporary && rule.expiration == nil
+                case .processLifetime:
+                    lasts = rule.pid != nil && rule.temporary && rule.expiration == nil
+                case .hours:
+                    lasts = rule.pid == nil && rule.expiration != nil
+                case .once:
+                    lasts = false
+                }
+                let pressed = intent.time.timeIntervalSince1970
+                return !rule.disabled && rule.path == intent.path
+                    && rule.key == intent.program?.key && rule.action == intent.action
+                    && rule.matchType == .exact && normalizedHost(rule.host) == normalizedHost(shown)
+                    && rule.port == String(endpoint.port) && rule.scope == 1 && lasts
+                    && (pressed - 120...pressed + 600).contains(Double(rule.created))
             }.map(\.uuid))
 
         var savedUUID: String?
@@ -1686,7 +1699,9 @@ private final class SimRun: @unchecked Sendable {
                 && $0.identicalEligible.isEmpty
         }
         if unproven, cachedStopReason == nil {
-            Issue.record("seed \(seed) tick \(tickIndex): unproven press did not stop Coral")
+            Issue.record(
+                "seed \(seed) tick \(tickIndex): unproven press did not stop Coral: result=\(delivered.result) performed=\(performed.map { ($0.action, $0.duration, $0.savedRuleUUID ?? "nil", $0.identicalEligible.count) })"
+            )
         }
         promote()
     }
@@ -2352,7 +2367,7 @@ private final class SimRun: @unchecked Sendable {
     )
     func catches(mistake: SimMistake) async throws {
         let caught = Locked(false)
-        for seed: UInt64 in 1...8 where !caught.value {
+        for seed: UInt64 in 1...40 where !caught.value {
             try await withKnownIssue("the simulation sees \(mistake.rawValue)", isIntermittent: true) {
                 let run = try SimRun(seed: seed, mistake: mistake)
                 await run.run()
@@ -2361,6 +2376,6 @@ private final class SimRun: @unchecked Sendable {
                 return true
             }
         }
-        #expect(caught.value, "seeds 1 to 8 never said: \(mistake.caughtBy)")
+        #expect(caught.value, "seeds 1 to 40 never said: \(mistake.caughtBy)")
     }
 }

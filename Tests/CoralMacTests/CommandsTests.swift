@@ -288,7 +288,7 @@ private func fixtureRules() -> LuLuRulesFile {
         #expect(loaded.onUndecided == .leave)
     }
 
-    @Test("C14.19 judge button and duration for policy, timed policy, judge and leave")
+    @Test("C14.19 judge button and duration for policy, timed policy, judge and a leaning unsure answer")
     func judgeButtons() async throws {
         let clock = FakeClock()
         let fake = FakeJudge(clock: clock)
@@ -336,11 +336,12 @@ private func fixtureRules() -> LuLuRulesFile {
         #expect(fake.state.value.asked.count == 1)
 
         fake.state.update { $0.other = .scores(unsure) }
-        let left = try await JudgeCommand.run(
-            cases: [JudgeCommandCase(path: "/opt/example/tool", host: "left.example", port: 443)],
+        let leaned = try await JudgeCommand.run(
+            cases: [JudgeCommandCase(path: "/opt/example/tool", host: "leaned.example", port: 443)],
             policy: try policy(), judge: fake, json: false, now: start, home: "/home/tester")
-        #expect(left.lines[0].contains("decision=leave source=judge"))
-        #expect(left.lines[0].contains("button=none (leave alert) duration=none"))
+        #expect(leaned.lines[0].contains("decision=allow source=judge"))
+        #expect(leaned.lines[0].contains("button=Allow duration=Process lifetime"))
+        #expect(leaned.lines[0].contains("scores lean allow (allow 0.10, block 0.01)"))
     }
 
     @Test("C14.23 judge --json keeps the allow_all warning off standard output")
@@ -373,7 +374,7 @@ private func fixtureRules() -> LuLuRulesFile {
         #expect(object?["scores"] as? [String: Any] != nil)
     }
 
-    @Test("judge failure under leave is a printed case with exit 0; its own program is not judged")
+    @Test("a judge failure is a printed Allow case with exit 0; its own program is not judged")
     func judgeFailureAndOwnProgram() async throws {
         let clock = FakeClock()
         let fake = FakeJudge(clock: clock)
@@ -383,10 +384,12 @@ private func fixtureRules() -> LuLuRulesFile {
             cases: [JudgeCommandCase(path: "/opt/example/tool", host: "down.example", port: 443)],
             policy: try policy(), judge: fake, json: false, now: start, home: "/home/tester")
         #expect(failed.failures.isEmpty)
-        #expect(failed.failures.isEmpty)
-        #expect(failed.lines[0].contains("decision=leave source=fallback"))
-        #expect(failed.lines[0].contains("button=none (leave alert) duration=none"))
-        #expect(failed.lines[0].contains("reason=the judge failed: judge timed out after 7s"))
+        #expect(failed.lines[0].contains("decision=allow source=fallback"))
+        #expect(failed.lines[0].contains("button=Allow duration=Process lifetime"))
+        #expect(
+            failed.lines[0].contains(
+                "reason=the judge failed: judge timed out after 7s; with no judge answer, Allow is pressed for the process lifetime"
+            ))
 
         let ownFake = FakeJudge(clock: clock)
         let ownPolicy = try policy(
@@ -398,7 +401,8 @@ private func fixtureRules() -> LuLuRulesFile {
         let own = try await JudgeCommand.run(
             cases: [JudgeCommandCase(path: "/opt/tools/bin/omp", host: "own.example", port: 443)],
             policy: ownPolicy, judge: ownFake, json: false, now: start, home: "/home/tester")
-        #expect(own.lines[0].contains("decision=leave source=fallback"))
+        #expect(own.lines[0].contains("decision=allow source=fallback"))
+        #expect(own.lines[0].contains("button=Allow duration=Process lifetime"))
         #expect(ownFake.state.value.asked.isEmpty)
     }
 

@@ -93,19 +93,19 @@ These rules hold throughout. Something unreadable counts as "no".
   never overwrites a control you changed. An enabled permanent Block of yours in
   LuLu with the opposite action stops a press, whatever the policy says.
 
-### What `allow_all` means
+### What happens when nothing decides
 
-`on_undecided = "allow_all"` is your explicit choice to let unsure cases through.
-It is not the default; the default is `"leave"`, which presses nothing.
+Neither `on_undecided` word leaves an alert open. `"leave"` is kept for compatibility
+only (policy check and doctor note that it is superseded); `"allow_all"` loads unchanged.
+Both decide the same way, for the process lifetime:
 
-Under `allow_all`:
-
-- a judge answer that is unsure allows for the process lifetime, but blocking scores still block;
+- a judge answer that is unsure leans allow or block by its scores (the higher of its
+  allow and block scores wins; a tie blocks), but blocking scores still block;
 - a judge failure allows for the process lifetime;
-- on a port the judge is not asked about (not 53, 80 or 443), a bare address allows
-  for the process lifetime, and a name is judged first;
+- on a port the judge is not asked about first (not 53, 80 or 443), a bare address
+  allows for the process lifetime, and a name is judged first;
 - the judge's own program allows for the process lifetime.
 
-Unknown and unsigned programs get through when unsure. Even under `allow_all`,
-Coral presses nothing for an unverified program, a changed alert, unsafe input,
-or while switched off.
+Unknown and unsigned programs get through when the judge cannot answer, or when its
+scores lean allow. Coral still presses nothing for an unverified program, a changed
+alert, unsafe input, or while switched off.

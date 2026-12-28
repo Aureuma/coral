@@ -452,10 +452,13 @@ public enum CoralStatus {
     /// The status words of spec-core section 2.4.
     static func undecidedWords(_ undecided: Undecided) -> String {
         switch undecided {
-        case .leave: return "leave (press nothing)"
+        case .leave:
+            return "leave - kept for compatibility; no alert is left open (scores lean allow "
+                + "or block, or Allow when the judge cannot answer, for the process lifetime)"
         case .allowAll:
-            return "allow_all - allow for the process lifetime, even when unsure "
-                + "(unknown and unsigned programs get through)"
+            return "allow_all - Allow for the process lifetime when the judge cannot answer; "
+                + "unsure answers lean allow or block by score (unknown and unsigned programs "
+                + "get through when the judge cannot answer)"
         }
     }
 

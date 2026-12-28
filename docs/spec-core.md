@@ -23,7 +23,7 @@ File: `~/.config/coral/policy.toml` (TOML). Coral never overwrites it. The whole
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `statement` | string | `""` | The owner's plain words; sent to the judge with every case |
-| `on_undecided` | `"leave"`, `"allow_all"` | `"leave"` | §2.4. Any other value, including `"block"` and `"allow"`, is refused with a message that names the two valid values. The default is `leave` because letting unknown programs through must be an explicit choice |
+| `on_undecided` | `"leave"`, `"allow_all"` | `"leave"` | §2.4. Any other value, including `"block"` and `"allow"`, is refused with a message that names the two valid values. Both words are kept for compatibility and decide the same way; neither leaves an alert open |
 | `shared_hosts` | [string] | [] | Extra suffixes where anyone can rent a name (§1.9) |
 | `[judge] omp` | string | `"omp"` | Judge program, non-empty. A leading `~/` is the home folder; `~` anywhere else is literal |
 | `[judge] model` | string | `"@judge"` | Non-blank |
@@ -179,11 +179,11 @@ A decision has a verdict (`allow`, `block`, `leave`), a source (`policy`, `owner
 
 In this order:
 
-1. Judge's own program (§2.3): under `allow_all` allow for the process lifetime (`fallback`), else leave.
-2. Port not 53, 80 or 443: under `leave` leave (`port N is not judged`). Under `allow_all` a bare address is allowed for the process lifetime without the judge; a name goes on to the judge.
-3. Saved scores with the same basis, less than 23 hours old, are evaluated with today's limits and settings instead of asking. They come from applied judge entries of the ledger for the same program, host and port. A saved answer that yields no verdict leaves the alert to be left.
+1. Judge's own program (§2.3): allow for the process lifetime (`fallback`), with no judge answer. It is never judged, under either setting.
+2. Port not 53, 80 or 443: a bare address is allowed for the process lifetime without the judge; a name goes on to the judge, under either setting.
+3. Saved scores with the same basis, less than 23 hours old, are evaluated with today's limits instead of asking. They come from applied judge entries of the ledger for the same program, host and port, and are decided as a fresh answer below, leans included. The 23 hours bound only how long scores are reused; it is never the duration of a rule made from them.
 4. Ask the judge. A technical drop (a gateway replaced while a request waited) is never a failure: the request is sent again.
-5. A failure (error, timeout, missing, non-finite or out-of-range score): under `allow_all` allow for the process lifetime (`fallback`); under `leave` retry (`spec-live.md` §10), the alert stays open.
+5. A failure (error, timeout, missing, non-finite or out-of-range score): allow for the process lifetime (`fallback`), with no judge answer. The failure still starts an outage (§3.6) and is still reported there; it is never retried as an open alert.
 6. With four usable scores, the first that applies:
    a. telemetry ≥ `block_telemetry`: block, `looks like telemetry or tracking (0.85)`;
    b. forbidden ≥ `block_forbidden`: block, `the owner's policy forbids this (0.75)`;
@@ -191,7 +191,7 @@ In this order:
    d. unsure with every failed condition joined by `; `: `may be telemetry or tracking (x)` (above the allow maximum), `the owner's policy may forbid this (x)` (above the maximum), `not clearly needed by this program (x)` (below the minimum), `host is not run by a widely known organization (x)` (below the minimum);
    e. else allow, `meets the allow rules`.
 
-Blocking scores always block, for every setting, bare addresses included. A protective question prevents an Allow, never a Block.
+An unsure answer (c or d) is decided by its lean (§2.4), for the process lifetime, under either setting. Blocking scores always block, for every setting, bare addresses included. A protective question prevents a decisive Allow, never a Block.
 
 Protective questions, the first that applies: the host is a bare IP address (`the host is a bare IP address; who controls it is not clear`); a Developer ID signature with a blank authority (`the developer signature names no authority`); a shared-hosting host (`anyone can rent a name like this host; who controls it is not clear`); an ad hoc or unsigned program (`the program is not signed by Apple or a known developer; who it is is not clear`).
 
@@ -201,25 +201,32 @@ Scores print with two decimals.
 
 It is never judged, because the question needs the very connection being decided. It is the judge's own program when the program's path equals the judge program (as configured, searched on `PATH` if a bare name, symlinks resolved, `/private` ignored), or lies in the bundle that contains it, or has the same key. Policy entries and owner decisions still apply first.
 
-### 2.4 `on_undecided`
+### 2.4 `on_undecided` (the never-leave rule)
 
-| Setting | Unsure or protective question | Judge failure | Unjudged port | Judge's own program |
-|---|---|---|---|---|
-| `leave` | leave | stay open and retry | leave | leave |
-| `allow_all` | Allow for the process lifetime (blocking scores still block) | Allow for the process lifetime | name: judge first; address: Allow for the process lifetime | Allow for the process lifetime |
+Neither setting leaves an undecided alert open. Both words are parsed as before and decide the same way; a file with either word loads unchanged. `leave` is kept for compatibility only: policy check and doctor note that it is superseded by this rule.
 
-No setting presses anything for an unverified program, a changed alert, unsafe input, or while the switch is off.
+| Case | Verdict | Source | Duration |
+|---|---|---|---|
+| Unsure or protective question, scores lean allow | Allow | `judge` | Process lifetime |
+| Unsure or protective question, scores lean block or tie | Block | `judge` | Process lifetime |
+| Judge failure (no answer, or none usable) | Allow | `fallback` | Process lifetime |
+| Unjudged port, bare address | Allow | `fallback` | Process lifetime |
+| Unjudged port, name | judged first, then as above |  |  |
+| Judge's own program | Allow | `fallback` | Process lifetime |
 
-Reasons under `allow_all`: `judge unsure (R); on_undecided = "allow_all" presses Allow for the process lifetime`, and `the judge failed: E; on_undecided = "allow_all" presses Allow for the process lifetime`. Records keep verdict, source and duration as fields; nothing is ever read back out of a reason text.
+The lean compares the answer's allow score with its block score. The allow score is the weaker of `expected` and `known`; the block score is the stronger of `telemetry` and `forbidden`. The higher score wins; an exact tie, or scores that cannot be read, blocks. Scores are kept on the record either way. A generated grant from this section is never Once and never expires in hours; Always is used only when an explicit policy or owner rule says Always (§2.6).
 
-`status` words: `leave (press nothing)`, `allow for the process lifetime, even when unsure (unknown and unsigned programs get through)`.
+No setting presses anything for an unverified program, a changed alert, unsafe input, or while the switch is off. Those refusals still leave the alert, under either setting; they are not undecided cases.
+
+Reasons: `judge unsure (R); scores lean allow (allow X, block Y), pressed for the process lifetime` (and `scores lean block (…)`, or `scores tie (…)`), and `the judge failed: E; with no judge answer, Allow is pressed for the process lifetime`. Records keep verdict, source and duration as fields; nothing is ever read back out of a reason text.
+
+`status` words: `leave - kept for compatibility; no alert is left open (scores lean allow or block, or Allow when the judge cannot answer, for the process lifetime)`, and `allow_all - Allow for the process lifetime when the judge cannot answer; unsure answers lean allow or block by score (unknown and unsigned programs get through when the judge cannot answer)`.
 
 ### 2.5 Several names for one address
 
 1. Every name is blocked by the policy: block, permanent (source `policy`).
-2. Some but not all names are blocked: leave.
-3. None blocked, `leave`: leave.
-4. None blocked, `allow_all`: names the policy allows are remembered, the others are judged together as one judge call. Any judge block gives block. Else, if any name has no valid answer (technical failure or timeout): allow for the process lifetime, because that name was never judged and may be a blocked one sharing the address. Else any real allow: allow for the process lifetime. Else any unsure answer: allow for the process lifetime.
+2. Some but not all names are blocked: leave (the names disagree, under either setting).
+3. None blocked: names the policy allows are remembered, the others are judged together as one judge call, under either setting. Any judge block gives block. Else, if any name has no valid answer (technical failure or timeout): allow for the process lifetime, because that name was never judged and may be a blocked one sharing the address. Else any real allow: allow for the process lifetime. Else an unsure answer that leans block: block for the process lifetime. Else any unsure answer: allow for the process lifetime by its lean.
 
 At most 12 names are judged; more leave the alert to be left.
 
@@ -232,8 +239,8 @@ At most 12 names are judged; more leave the alert to be left.
 | Bare address allowed by a host-less entry without `any_host` | Process lifetime |
 | Bare address allowed by `any_host` or by an entry whose `hosts` match it | Always, unless `expires_hours` |
 | Owner allow of a bare address | the remaining hours of the owner's decision, rounded up, at most 23, when it expires; else Process lifetime |
-| Any judge answer, saved scores, `on_undecided` | Process lifetime |
-| `allow_all` after a judge failure | Process lifetime |
+| Any judge answer (decisive, saved or leaning), saved scores, `on_undecided` | Process lifetime |
+| A judge failure, the judge's own program, a bare address on an unjudged port | Process lifetime |
 | Alert of an ended program | Once |
 
 A process-lifetime rule ends with the program, so the connection is decided again at its next start. An expiry in hours is used only when an allow entry sets `expires_hours`, or when an owner decision for a bare address is still running out. LuLu's scope is always the remote endpoint.
@@ -473,7 +480,7 @@ Reads the policy, the ledger, the rules, the status file, the stop file, the rec
 - listener: pid; `not running`; a report older than 120 s is **stale** and never shown as fine;
 - permission: granted for LuLu only, missing since T, unknown; a newer report is required for `granted`;
 - screen locked since T; judge unreachable since T (after 10 min); LuLu passive mode; notifications not authorized; policy refused;
-- `on_undecided` words (§2.4), with a warning line for `allow_all`;
+- `on_undecided` words (§2.4);
 - every open alert with host, program, reason and age (details closed, updated on disk, not verified, held by the owner);
 - counts of allow, block and ask entries; last decision time or `never`.
 

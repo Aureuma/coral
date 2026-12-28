@@ -19,10 +19,11 @@ public enum StarterPolicy {
         # what you want allowed and what you want blocked.
         statement = "Allow what a program needs. Do not allow telemetry."
 
-        # What to do when neither this policy nor the judge gives a clear answer:
-        #   "leave"      press nothing and leave the alert open for you (the default)
-        #   "allow_all"  press Allow for a limited time instead. Unknown and unsigned
-        #                programs get through, also when the judge fails.
+        # What to do when neither this policy nor the judge gives a clear answer. Both
+        # words are kept for compatibility and decide the same way: Coral never leaves
+        # such an alert open. An unsure judge answer leans allow or block by its scores,
+        # and when the judge cannot answer, Allow is pressed, each for the process
+        # lifetime. Unknown and unsigned programs can get through that way.
         on_undecided = "leave"
 
         # Block entry: telemetry hosts, for every program, because the entry names none.

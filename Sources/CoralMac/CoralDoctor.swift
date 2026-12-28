@@ -302,18 +302,20 @@ public enum CoralDoctor {
         let reading = loadPolicy(paths: paths, home: home)
         let policy = reading.policy
         if let policy {
-            if policy.oldKeys.isEmpty {
-                checks.append(DoctorCheck(name: "policy", message: "the policy loads"))
-            } else {
+            var policyMessage = "the policy loads"
+            var policyHint = false
+            if !policy.oldKeys.isEmpty {
                 // Not an unqualified ok: the file loads, but part of it does nothing.
-                checks.append(
-                    DoctorCheck(
-                        name: "policy",
-                        message:
-                            "the policy loads, but old keys are ignored: "
-                            + policy.oldKeys.joined(separator: ", "),
-                        hint: true))
+                policyMessage += ", but old keys are ignored: " + policy.oldKeys.joined(separator: ", ")
+                policyHint = true
             }
+            if policy.onUndecided == .leave {
+                policyMessage +=
+                    "; on_undecided = \"leave\" is kept for compatibility and no longer leaves "
+                    + "alerts open (the never-leave rule)"
+                policyHint = true
+            }
+            checks.append(DoctorCheck(name: "policy", message: policyMessage, hint: policyHint))
             var entryWarnings = policy.entryWarnings
             let unsigned = policy.unsignedPathAllowReasons
             if !unsigned.isEmpty {

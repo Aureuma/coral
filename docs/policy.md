@@ -30,15 +30,18 @@ is left to you. Then the first of these that applies decides:
 6. An Allow you recorded for exactly this connection.
 7. A Block you recorded for the same program and a related host.
 8. The judge's scores for this connection from the last 23 hours, if nothing they rest on changed.
-9. The judge. It is asked about ports 53, 80 and 443, and never about its own program.
-   Under `allow_all` it is also asked about a named host, or names recovered for a bare
-   address, on any other port. A bare address on another port is allowed for the process lifetime
-   without the judge under `allow_all`, and left open under `leave`.
-10. `on_undecided`.
+   (Those 23 hours bound only how long scores are reused. A rule made from them lasts for the
+   process lifetime, like every judge answer.)
+9. The judge. It is asked about ports 53, 80 and 443, and never about its own program. It is
+   also asked about a named host, or names recovered for a bare address, on any other port.
+   A bare address on another port is allowed for the process lifetime without the judge.
+10. `on_undecided` (see below): an unsure judge answer leans allow or block by its scores, and
+    when the judge cannot answer, Allow is pressed, in each case for the process lifetime.
 
-Within one step, the first matching entry in the file wins. The judge also never allows a
-bare address, an unsigned or ad hoc program, or a host that anyone can rent a name under:
-those end at `on_undecided`.
+Within one step, the first matching entry in the file wins. The judge also never decisively
+allows a bare address, an unsigned or ad hoc program, or a host that anyone can rent a name
+under: those end at step 10, leaning by their scores. Coral never leaves such an alert open
+for you.
 
 ## The keys
 
@@ -49,6 +52,8 @@ Coral does not know is an error, so a typo never opens the firewall.
 ### Words for the judge
 
 `statement` is sent with every case. `on_undecided` is `"leave"` (default) or `"allow_all"`.
+Both words are kept for compatibility and decide the same way (the never-leave rule below);
+a file with either word loads unchanged.
 
 ```toml
 statement = "Allow updates and the work a program is for. Do not allow telemetry or advertising."
@@ -268,8 +273,10 @@ hosts = ["192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12", "fd00::/8", "fe80::/10
 
 ### Unknown programs
 
-Keep `on_undecided = "leave"`. The judge looks at them, and what it is unsure about, and
-every unsigned program, stays open for you. Answer it in LuLu, or add an entry.
+Keep `on_undecided = "leave"`. The judge looks at them, but Coral no longer leaves what it
+is unsure about, or an unsigned program, open for you: its scores lean allow or block, for
+the process lifetime. To settle an unknown program for good, answer it in LuLu, or add an
+entry.
 
 ```toml
 on_undecided = "leave"
@@ -278,12 +285,19 @@ statement = "Allow what a program needs. Do not allow telemetry."
 
 ### `leave` or `allow_all`
 
-With `allow_all`, whatever nothing decides is allowed: for the process lifetime, whether the
-judge is unsure or fails or cannot be reached. **That means an unknown or unsigned
-program, including malware, gets through, and it keeps getting through while the judge is
-down.** You are not asked. Blocks still apply, but only the ones you wrote or recorded and
-the ones the judge is sure of. Choose it only if a stopped program costs you more than an
-unwanted connection.
+Neither word leaves an alert open any more (the never-leave rule); `coral policy check` and
+`coral doctor` note that `leave` is superseded. What nothing decides is decided for the
+process lifetime either way:
+
+- an unsure judge answer leans allow or block by its scores (the higher of its allow and
+  block scores wins; a tie blocks), and blocking scores still block;
+- when the judge fails or cannot be reached, Allow is pressed. **That means an unknown or
+  unsigned program, including malware, gets through, and it keeps getting through while the
+  judge is down.** You are not asked. Blocks still apply, but only the ones you wrote or
+  recorded and the ones the judge is sure of.
+
+Switching the word therefore changes nothing today. Keep `"leave"`, or keep `"allow_all"`
+if that is what your file already has; both load unchanged.
 
 ```toml
 on_undecided = "allow_all"

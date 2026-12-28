@@ -1,5 +1,14 @@
 # Changelog
 
+## [v0.6.0] - 2026-12-28
+
+### Changed
+
+- Coral now always decided an alert that neither your policy nor the judge settled clearly, instead of leaving it open for you. An unsure judge answer leaned allow or block by its scores, with a tie counted as block, and the press lasted for the life of the program.
+- Allowed an alert when the judge could not answer at all, whether it failed, timed out or gave unusable scores. The outage was still reported, and the Allow lasted for the life of the program.
+- Allowed the judge's own program and a bare address on a port with no name to judge, without asking the judge, each for the life of the program. Several names for one address were judged under either setting as well.
+- Kept both `on_undecided` words, `"leave"` and `"allow_all"`, working in existing policies. Both now decided the same way under the never-leave rule, and `coral status`, `coral doctor` and the policy check said so where they named the setting.
+
 ## [v0.5.0] - 2026-12-28
 
 ### Added

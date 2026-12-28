@@ -13,10 +13,10 @@ restart LuLu or run as root, and it reads LuLu's rules file without ever writing
    that really started the connection: its signature, its file, and its start time and path,
    checked again and again right up to the press. A program it cannot verify is never pressed for.
 2. It decides in [a fixed order](policy.md#how-a-decision-is-made): your policy and your recorded
-   decisions first, then the judge through `omp`, then `on_undecided`. A block you record beats
+   decisions first, then the judge through `omp`, then the never-leave rule. A block you record beats
    every allow.
 3. It sets the rule to the single remote endpoint and the duration — Process lifetime for a
-   judge, fallback or `allow_all` answer; Always for your policy and recorded decisions,
+   judge or fallback answer; Always for your policy and recorded decisions,
    unless an entry sets `expires_hours` — presses one button at a time,
    and reads LuLu's rules back for up to 10 seconds to prove the press saved the rule it meant
    to. A conflicting new rule, or no confirming rule at all, stops Coral until you turn it on
@@ -69,10 +69,10 @@ The parent process is not sent, and no address is sent beside a name. This also 
 Coral is switched off, because it still works out what it would do.
 
 Nothing is sent for a connection your policy or your own decision settles, for the judge's own
-program, or for unsafe input. The judge sees ports 53, 80 and 443. Under `allow_all` it also
-sees a named host, or names recovered for a bare address, on any other port. A bare address
-on another port is allowed for the process lifetime without the judge under `allow_all`, and left open
-under `leave`. The judge's questions are fixed; they never contain text from the alert.
+program, or for unsafe input. The judge sees ports 53, 80 and 443, and a named host, or names
+recovered for a bare address, on any other port too. A bare address on another port is allowed
+for the process lifetime without the judge. The judge's questions are fixed; they never
+contain text from the alert.
 
 These never leave the Mac as judge input: program arguments, process ids, your block and allow
 lists, LuLu's rules, your history and past choices, and the environment. The judge process runs

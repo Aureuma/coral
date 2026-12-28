@@ -33,9 +33,9 @@ Cases for `spec-live.md`. They need fakes for the window list (with window ident
 | F12 | Process identity changes after first sight | 0 presses, left for good |
 | F13 | Alert, pause, resume | dropped: there is no pause (F14 covers the switch) |
 | F14 | Switch off, alert, switch on | recorded what Coral would have done; pressed after on |
-| F15 | Judge times out three times, then answers (`leave`) | retries after 1, 3, 30 s; 1 press; never finally left |
-| F16 | Judge down 20 min | retries continue every 5 min; one notification after 10 min; status says so |
-| F17 | Judge unsure, then the program ends | left, later closed with Block and Once |
+| F15 | Judge times out once | 1 press (Allow, process lifetime, source fallback) at once; never left open |
+| F16 | Judge down 20 min | each alert decided at once (Allow, process lifetime); one notification after 10 min; status says so |
+| F17 | Judge unsure, then the program ends | leaning press at once; the ended close does not press again |
 | F18 | Program exits, relaunches from the same path with the old alert open | old alert closed after 75 s; the new instance's alert then answered |
 | F19 | 25 ended alerts | all closed within 30 s after the 75 s proof, one at a time. If closed windows cannot be proven at once on the real system, this limit changes to what the 5 s rule allows |
 | F20 | Close: `AXPress` error but the window closed | recorded `closed`, no stop |

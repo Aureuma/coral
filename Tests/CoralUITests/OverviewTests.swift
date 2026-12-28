@@ -127,14 +127,17 @@ private func presentation(_ report: CoralStatusReport) -> OverviewPresentation {
     func outage() {
         var leave = healthyReport()
         leave.judgeDownSince = now.addingTimeInterval(-600)
-        #expect(presentation(leave).problems.contains { $0.section == .judge && $0.text.contains("retries") })
+        #expect(
+            presentation(leave).problems.contains {
+                $0.section == .judge && $0.text.contains("process lifetime") && !$0.text.contains("retries")
+            })
 
         var allowAll = healthyReport()
         allowAll.judgeDownSince = now.addingTimeInterval(-600)
         allowAll.onUndecided = .allowAll
         #expect(
             presentation(allowAll).problems.contains {
-                $0.section == .judge && $0.text.contains("allow_all") && !$0.blocksTurningOn
+                $0.section == .judge && $0.text.contains("process lifetime") && !$0.blocksTurningOn
             })
     }
 

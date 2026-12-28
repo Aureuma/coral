@@ -92,9 +92,9 @@ every alert open and asks for a list again on the next tick.
 | `verified` startedAfterAlert | `left(.processChanged)` for good | Dropped if stale | No effect | Another process than the one that asked |
 | `decided` needsNames | The lookup is asked next | Dropped if stale | No effect | Names are collected before deciding an address |
 | `decided` needsJudge | The judge is asked next, shared with identical alerts | Dropped if stale | No effect | Identical alerts share one judge call |
-| `decided` retry judgeFailed | Kept open; retried after 1 s, 3 s, 30 s, then every 5 minutes; the outage start is remembered | Dropped if stale | No effect | A judge failure is never a final leave; one notification after 10 minutes down |
+| `decided` retry judgeFailed | Kept open; retried after 1 s, 3 s, 30 s, then every 5 minutes; the outage start is remembered | Dropped if stale | No effect | No current producer sends this (Decide decides failures at once); one notification after 10 minutes down |
 | `decided` retry dropped or unavailable | Kept open; retried on the pace | Dropped if stale | No effect | A dropped request is never a failure |
-| `decided` leave | `left(.decided(reason))` with its record | Dropped if stale | No effect | The policy or judge is unsure and the setting is leave |
+| `decided` leave | `left(.decided(reason))` with its record | Dropped if stale | No effect | Unsafe input, no endpoint, disagreeing names, or too many names; never an undecided case |
 | `decided` allow or block, switch on | Decision ready for the press slot | Dropped if stale | No effect | The decision lives 60 s (below) |
 | `decided` allow or block, switch off | A `wouldPress` record is written and the alert is `left(.switchedOff)`; reopened by switching on | Dropped if stale | No effect | Record what Coral would have done |
 | `namesResolved` | Stored; deciding is asked again with it | Dropped if stale | No effect | An uncertain lookup stays uncertain in the decision |
@@ -203,7 +203,7 @@ ready or due.
 | `openDetails` | `detailsOpened` | open closed details once |
 | `checkProcess` | `processChecked` | has the program ended |
 | `verify` | `verified` | who is asking |
-| `decide` | `decided` | apply policy, owner decisions, saved scores and `on_undecided` |
+| `decide` | `decided` | apply policy, owner decisions, saved scores and the never-leave rule |
 | `lookUp` | `namesResolved` | look up the candidate names of a bare address |
 | `judge` | `judged` | ask the judge |
 | `press` | `pressFinished` | the nine steps of one press; takes the slot |

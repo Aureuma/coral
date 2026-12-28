@@ -2,7 +2,8 @@
 
 Coral answers the connection alerts of the [LuLu](https://github.com/objective-see/LuLu) firewall
 for you. It is for Mac users who run LuLu and are tired of clicking Allow or Block: your policy
-decides what it can, an AI judge takes the rest, and what neither can settle stays open for you.
+decides what it can, an AI judge takes the rest, and when the judge is unsure its scores lean
+the decision one way or the other rather than leaving the alert open.
 
 Coral presses Allow and Block in LuLu for you, so a wrong decision can let a connection through or
 break a program you need. Read [what can go wrong](#what-can-go-wrong) before you turn it on.
@@ -75,7 +76,7 @@ never records an allow or block for you, and it never clears a stop. `coral allo
 - It is young software, made for LuLu 4.6.0 on macOS 27.3. A newer LuLu may change its alert window.
 
 The 24-hour unattended run and the locked-screen test have not been done on a real Mac
-([what else is not yet proven](docs/releases/v0.5.0.md#not-yet-proven-on-a-real-mac)).
+([what else is not yet proven](docs/releases/v0.6.0.md#not-yet-proven-on-a-real-mac)).
 
 ## What leaves your Mac
 

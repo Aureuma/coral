@@ -83,7 +83,7 @@ A line has the time, `#ID`, verdict and source, host and port, signer, program n
 
 - Verdict is `allow`, `block` or `ask` (left to the owner).
 - Source is `policy`, `owner` (a recorded decision or the owner's own LuLu rule), `judge` or
-  `fallback` (nothing settled it, so `on_undecided` or a safety rule applied).
+  `fallback` (no usable judge answer, so the never-leave rule or a safety rule applied).
 - `applied=yes` means a press was confirmed by the rule LuLu saved. `applied=no` means no press
   is claimed, whatever the verdict says. A saved intent or an owner decision is not a press.
 - Scores are the judge's `telemetry`, `forbidden`, `expected` and `known`, from 0 to 1. `-` means
@@ -92,8 +92,10 @@ A line has the time, `#ID`, verdict and source, host and port, signer, program n
 
 The first of these that applies decides: a policy block naming a program or signer, the owner's
 Block, a priority allow, a general policy block, another policy allow, the owner's Allow, the
-owner's Block of a related host, recent judge scores, the judge, then `on_undecided`. Unsafe input
-and programs Coral cannot verify are left before any of these. `docs/policy.md` has the details.
+owner's Block of a related host, recent judge scores, the judge, then the never-leave rule
+(an unsure answer leans allow or block by score; no answer allows, each for the process
+lifetime). Unsafe input and programs Coral cannot verify are left before any of these.
+`docs/policy.md` has the details.
 
 ## Record a decision
 
