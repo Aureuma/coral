@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The one Coral window: a native sidebar of the six sections and one detail pane.
-/// Overview, Activity, Rules and Judge are wired to real data; the other sections follow in order.
+/// Overview, Activity, Rules, Judge and Permissions & Health are wired to real data; Updates & Help follows.
 public struct CoralWindow: View {
     @Bindable var store: CoralStore
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
@@ -64,7 +64,9 @@ public struct CoralWindow: View {
             RulesView(store: store)
         case .judge:
             JudgeView(store: store)
-        case .health, .help:
+        case .health:
+            HealthView(store: store)
+        case .help:
             ContentUnavailableView {
                 Label(store.section.title, systemImage: store.section.symbol)
             } description: {

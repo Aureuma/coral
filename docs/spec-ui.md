@@ -1,8 +1,8 @@
 # UI spec (first slice)
 
 The window is the same locally signed `coral` app the listener runs in. This slice ships
-the launch boundary, Overview, Activity, Rules and Judge; Permissions & Health and
-Updates & Help follow in that order and are placeholders until they land.
+the launch boundary, Overview, Activity, Rules, Judge and Permissions & Health;
+Updates & Help follows and is a placeholder until it lands.
 
 ## Launch route
 
@@ -177,6 +177,26 @@ edits and stay separate from listener health; testing creates no decision or rul
 never presses. When the policy is missing or invalid, Judge shows the policy error with
 a link to Rules and disables the model actions.
 
+## Permissions & Health
+
+Permissions & Health (`HealthView`, `HealthModel`) shows both macOS grants with current
+states read from the typed status report: LuLu Access is granted only on a fresh listener
+report, missing when it freshly says so, unknown on stale, missing or damaged reports;
+notifications follow the app's own status (authorized, denied, not decided, unavailable
+separately), and missing notifications never disable acting. Background-job approval
+appears when the job waits for it. Buttons only open the relevant System Settings pane
+(Override, Notifications, Login Items); nothing here prompts for or toggles a grant, so
+the screen is safe to open any time, and it rechecks when the app becomes active again.
+Steps mirror `coral permission`: turn Coral on Generally under System & App Protection
+Override (never limited to LuLu only on macOS 27.3), At Any Time, Done; the Accessibility
+pane note says Coral is not added there.
+
+Diagnostics never run automatically. Run Diagnostics first explains every check and the
+one live judge request (with its possible charge) and asks for confirmation; results
+then show problems first as plain findings with their fix, hints marked worth knowing
+(never as passes), warnings, and a problem count. Cancelling a run keeps findings
+already shown, as does a failed re-run.
+
 ## Acceptance cases
 
 Launch (`LaunchRouteTests`): UI-LR-1 any argument is the command line; UI-LR-2 a bare
@@ -226,3 +246,9 @@ UI-JU-4 policy patch (replace/insert/remove fallback, append table, quoted keys,
 dotted tables, selector validation, other fields preserved); UI-JU-5 apply success reloads
 saved choices and apply failure keeps the draft with its problem. Picker, outage, invalid
 policy, narrow and keyboard behavior are drive-verified (see qa log).
+Permissions & Health (`HealthModelTests`): UI-HE-1 permission states (fresh granted, fresh
+missing with lost-since, stale/absent unknown); UI-HE-2 notification and job words for every
+state; UI-HE-3 step texts mirror `coral permission` (Generally, never LuLu-only, At Any Time,
+Accessibility note) and pane URLs; UI-HE-4 doctor ordering (problems first, stable) and store
+retention of findings across a failed re-run. Pane-open actions, diagnostics confirmation,
+narrow and keyboard behavior are drive-verified (see qa log).
