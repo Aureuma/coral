@@ -64,10 +64,24 @@ public struct CoralWindow: View {
             ContentUnavailableView {
                 Label(store.section.title, systemImage: store.section.symbol)
             } description: {
-                Text(
-                    "This section is not in the first UI slice yet. Overview is ready; the remaining sections follow next."
-                )
+                Text(placeholderText(for: store.section))
             }
+        }
+    }
+
+    /// What a placeholder screen will hold, and the shortcut that selects it.
+    private func placeholderText(for section: CoralSection) -> String {
+        switch section {
+        case .rules:
+            "Policy entries, your owner decisions and LuLu's rules will appear here in the next slice. Shortcut: Command-3."
+        case .judge:
+            "Your judge model choice and a test question will appear here in the next slice. Shortcut: Command-4."
+        case .health:
+            "LuLu access, notifications and diagnostics will appear here in the next slice. Shortcut: Command-5."
+        case .help:
+            "Version, update steps and guide links will appear here in the next slice. Shortcut: Command-6."
+        case .overview, .activity:
+            ""
         }
     }
 }
