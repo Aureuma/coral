@@ -1,8 +1,9 @@
 # Setup
 
-The [README](../README.md) has the short version. Coral is a background listener with no window of
-its own. There is no menu bar app, settings window or App Store version, and Intel Macs and macOS
-before 27 are not supported.
+The [README](../README.md) has the short version. The same signed app that listens in the
+background also opens the Coral window, where you can see what happened to an alert, read the
+rules, choose the judge and check the permission. There is no menu bar extra or App Store
+version, and Intel Macs and macOS before 27 are not supported.
 
 ## Signing certificate
 
@@ -40,7 +41,8 @@ source. It does not install, authorize or start the app that answers alerts.
 
 `coral install`, run as the logged-in user, writes the starter policy if you have none (it never
 overwrites a policy), puts `/Applications/Coral.app` together, signs it with your certificate and
-registers the background listener (`com.shi-on.coral.listener`). If macOS asks you to approve the
+registers the background listener (`com.shi-on.coral.listener`) and puts the Coral window in
+the same app — open Coral from Finder or the Dock to see it (below). If macOS asks you to approve the
 background job, approve it in System Settings > General > Login Items. A new installation is
 switched off and has no permission. The install ends by naming the next commands.
 
@@ -48,6 +50,81 @@ switched off and has no permission. The install ends by naming the next commands
 `coral install` stops without changing anything. It never uses `sudo`. Install from an
 administrator account, or choose a folder you own with `coral install --app <path>/Coral.app`, and
 give the same `--app` on later installs run from Homebrew.
+
+## The Coral window
+
+Open `/Applications/Coral.app` from Finder or the Dock. (A bare `coral` in a terminal prints
+help instead; the window starts from the app.) Closing the window leaves Coral running in the
+Dock — reopen it from the Dock or Finder and the same window comes back. ⌘Q quits the
+interface only. Neither closing nor quitting changes the switch, and the background listener
+keeps its own job either way. Quit the window before an update replaces the app
+([Updating](#updating)).
+
+The window reads the same policy and records the commands use, on this Mac only, and writes
+only through the same paths: the switch, the judge choices and the policy editor save through
+the same validated replacements the CLI makes, each keeping its numbered backup. Everything
+else is reading. Opening the window never asks the judge anything by itself — the only
+requests it can send are the ones you press: Test Question and Run Diagnostics.
+
+- **Overview** shows the "Answer LuLu alerts" switch, whatever needs your eye first (a stop
+  Coral set itself, a missing permission, a policy that does not load), the listener and judge
+  state, the alerts still open and why each is held, and the last five decisions. Turning on
+  here asks you to confirm first, rechecks everything at that moment, and never clears a
+  stop — only `coral listen on` does that. CLI equivalents: `coral status`, `coral listen on|off`.
+- **Activity** is the decision history in two timelines: Recent alerts, from the same log
+  `coral log` reads, and Saved decisions, from the same ledger. Both filter by program, host,
+  verdict and source; the inspector shows the reason, the saved-rule evidence and, for judge
+  answers, the four scores. It is read-only: recording or undoing your own decision stays in
+  the terminal (`coral allow`, `coral block`, `coral undo`), and the window never issues one.
+- **Rules** reads three things without changing any of them: your policy file, your recorded
+  decisions, and LuLu's saved rules, including which rules Coral's own presses created and
+  how long each will last. Changing the policy stays in the policy editor below or with
+  `coral policy use`; changing LuLu's rules stays in LuLu.
+- **Judge** shows the saved primary and fallback models, the judge program and timeout, and
+  what happens when nothing decides. Apply saves your choices through the same validated
+  policy replacement as the CLI, with a numbered backup; Revert restores the saved choices.
+- **Permissions & Health** shows the LuLu access and notification states. Its buttons only
+  open the matching System Settings pane — nothing here prompts for or toggles a grant, so
+  the screen is safe to open any time. Run Diagnostics asks first, then runs the same checks
+  as `coral doctor`, including its one live judge call.
+- **Updates & Help** shows the running, installed and Homebrew versions side by side and the
+  update commands to copy. It never checks online and installs nothing itself: updating stays
+  `brew update`, `brew upgrade coral`, then `coral install` ([Updating](#updating)).
+
+A rule Coral presses for a judge, fallback or `allow_all` answer is saved for that program
+process's lifetime (LuLu's Process lifetime duration). Rules from your policy and your own
+recorded decisions last Always, unless the entry sets `expires_hours`.
+
+### The judge picker
+
+The Primary model picker lists `omp role (@judge)` first — the model your omp configuration
+names for its judge role — then the chat models `omp models` offers, grouped by provider; an
+exact `provider/model` selector can also be typed. The Fallback model picker adds None for no
+fallback and refuses the primary's own model. Load Models reads the list again from the
+configured omp program; a model being listed is not proof its provider will answer. Apply
+writes the choices into `[judge]` in your policy (see [The judge](#the-judge) for the omp
+side); Revert discards them without saving.
+
+Test Question sends one fixed invented example connection — to `example.com` on port 443,
+unsigned, with an empty statement and no about text — through that same path: the primary
+model first, the fallback only if the primary does not answer. It shows which selector
+answered, whether the fallback was used, and the four scores, or why the call failed. It can
+cost a provider charge, records no decision and presses nothing. The CLI way to ask about one
+connection is `coral judge --path <program> --host <host> --port <port>` (see
+`coral judge --help`).
+
+### The policy editor
+
+File > Edit Policy… — also reached from the Judge screen and the Rules Policy segment —
+opens `~/.config/coral/policy.toml` as plain text in a sheet. Check validates the exact draft
+with the same parser `coral policy check` uses and shows what it would do, entry by entry;
+any edit clears the check. Apply first shows the parsed difference (judge program, models and
+fallback, timeout, the undecided rule, statement, shared hosts, cutoffs and entry counts) and
+warns that the listener can reconsider alerts immediately, then saves through the same
+validated replacement as `coral policy use`, keeping the numbered backup the CLI keeps. If the
+file changed on disk since you opened it, Apply refuses and offers Reload instead of
+overwriting either set of edits. With no policy file yet, the editor starts from the starter
+template and Apply creates it. Cancel, Revert and Escape ask before discarding edits.
 
 ## The judge
 
@@ -78,6 +155,8 @@ the end of its path, signer, host, port, your statement and the about text) to t
 have set in omp — omp's judge role by default, or the model you name in `[judge] model`. Set
 `[judge] fallback_model` to a second model and Coral asks it once, inside the same wait, only
 when the first model's answer fails outright.
+The Judge screen can make both choices for you — `omp role (@judge)`, a named model, or a
+fallback — see [The Coral window](#the-coral-window).
 
 The background listener searches only `/opt/homebrew/bin`, `/usr/bin` and `/bin`. If
 `command -v omp` printed another place, name it at the end of your policy
@@ -142,7 +221,8 @@ coral status
 
 ## Updating
 
-`brew upgrade` alone leaves the old app running; `coral install` replaces it:
+`brew upgrade` alone leaves the old app running; `coral install` replaces it. Quit the Coral
+window first (⌘Q) if it is open, so the app being replaced is not running:
 
 ```sh
 brew update
@@ -190,7 +270,7 @@ coral doctor
 ```
 
 The versions must match, the listener must be running and the policy must load. If `doctor`
-reports the permission as missing, [grant it again](#permission-for-lulu-only). Switch Coral on
+reports the permission as missing, [grant it again](#permission). Switch Coral on
 again only if it was on before and everything checks out. If it had stopped itself, find out why
 first; never clear a stop just to finish an update.
 
@@ -216,7 +296,7 @@ change.
 
 The access to LuLu is tied to the app's signature, which stays the same. If `coral doctor` reports
 it missing all the same, remove the old Coral entry under System & App Protection Override and
-[grant it again](#permission-for-lulu-only). Check Login Items too if macOS asks about the
+[grant it again](#permission). Check Login Items too if macOS asks about the
 background job.
 
 ## Removal
@@ -292,4 +372,7 @@ records and log, not the policy: every installation reads the same one.
 - Coral stopped itself or left alerts open. `coral status` shows notable open alerts and
   reasons, and `coral log` the recorded decisions. Look at the alert and LuLu's rules before you
   run `coral listen on`.
+- The window and the command disagree about the version. Open Updates & Help: it names the
+  running, installed and Homebrew versions separately. Run `brew upgrade coral`, then
+  `coral install` from the Homebrew command, and reopen Coral.
 - A security problem. Report it privately, as [SECURITY.md](../SECURITY.md) says.

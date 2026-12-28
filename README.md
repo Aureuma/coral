@@ -17,6 +17,8 @@ coral listen on
 Homebrew builds the command, and `coral install` puts the app in `/Applications`, signed with
 your certificate. `coral permission` opens System Settings and says what to click. `coral doctor`
 checks everything, including the judge, before you turn Coral on. Until then, Coral is off.
+The same app opens the Coral window from Finder or the Dock — switch, history, rules, judge,
+permissions and versions in one place ([The Coral window](docs/setup.md#the-coral-window)).
 
 ## What you need first
 
@@ -58,6 +60,10 @@ Run `coral policy check` after editing. [The policy guide](docs/policy.md) has e
 | `coral undo ID` | Removes that decision (LuLu's saved rule stays) |
 | `coral doctor` | Checks the installation and suggests fixes |
 | `coral notify on` | Asks macOS to allow notifications |
+
+Recording your own decision stays in the terminal: the window shows history and rules but
+never records an allow or block for you, and it never clears a stop. `coral allow`,
+`coral block` and `coral undo` remain the only way.
 
 ## What can go wrong
 
