@@ -166,11 +166,26 @@ private final class FakePolicyEditorClient: PolicyEditorReading, @unchecked Send
     }
 }
 
+private struct NoopJudgeClient: JudgeReading {
+    func snapshot() async throws -> JudgeSnapshot { JudgeSnapshot() }
+    func catalog(omp: String) async throws -> [CatalogModel] { [] }
+    func probe(settings: JudgeSettings) async throws -> JudgeProbeResult {
+        throw JudgeProbeError(kind: .invalid, message: "unused")
+    }
+    func apply(model: String, fallback: String?) async throws {}
+}
+
+private struct NoopRulesClient: RulesReading {
+    func snapshot() async throws -> RulesSnapshot { RulesSnapshot() }
+}
+
 @Suite @MainActor struct PolicyEditorStoreTests {
     @Test("load seeds draft, check then edit clears the check, apply reloads clean")
     func lifecycle() async throws {
         let client = FakePolicyEditorClient(text: baseText)
-        let store = CoralStore(policyEditorClient: client)
+        let store = CoralStore(
+            rulesClient: NoopRulesClient(), judgeClient: NoopJudgeClient(),
+            policyEditorClient: client)
         await store.loadPolicyEditor()
         #expect(store.policyDraft == baseText)
         #expect(store.policyEditorDirty == false)
@@ -196,7 +211,9 @@ private final class FakePolicyEditorClient: PolicyEditorReading, @unchecked Send
     func applyFailureKeepsDraft() async throws {
         let client = FakePolicyEditorClient(text: baseText)
         client.update { $0.applyFails = true }
-        let store = CoralStore(policyEditorClient: client)
+        let store = CoralStore(
+            rulesClient: NoopRulesClient(), judgeClient: NoopJudgeClient(),
+            policyEditorClient: client)
         await store.loadPolicyEditor()
         store.setPolicyDraft(baseText.replacingOccurrences(of: "\"@judge\"", with: "\"example/fast-1\""))
         await store.checkPolicyEditor()

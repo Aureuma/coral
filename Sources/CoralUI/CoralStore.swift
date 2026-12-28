@@ -434,6 +434,9 @@ public final class CoralStore {
             try await policyEditorClient.apply(text: draft, expected: policyLoadedText)
             policyEditorProblem = nil
             await loadPolicyEditor(force: true)
+            judgeDraftLoaded = false
+            await refreshJudge()
+            await refreshRules()
         } catch {
             policyEditorProblem = "\(error)"
         }
