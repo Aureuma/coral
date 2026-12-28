@@ -42,7 +42,10 @@ public struct ActivityView: View {
                 if shown, proxy.size.width < 740 { sheetPresented = true }
                 if !shown { sheetPresented = false }
             }
-            .task { await store.refreshActivity() }
+            .task {
+                await store.refreshActivity()
+                if let jump = store.pendingActivityJump { applyJump(jump) }
+            }
         }
     }
 
@@ -78,6 +81,9 @@ public struct ActivityView: View {
         }
         .onChange(of: filteredRows.map(\.id)) { _, _ in syncSelection() }
         .onChange(of: page) { _, _ in syncSelection() }
+        .onChange(of: store.pendingActivityJump) { _, jump in
+            if let jump { applyJump(jump) }
+        }
     }
 
     private var countsLine: some View {
@@ -519,6 +525,16 @@ public struct ActivityView: View {
 
     private var selectionRow: ActivityRow? {
         rows(for: segment).first { $0.id == selectionID }
+    }
+
+    /// Shows one row another screen linked to, clearing filters so it cannot be hidden.
+    private func applyJump(_ jump: ActivityJump) {
+        let rows = rows(for: jump.segment)
+        filter.clear()
+        segment = jump.segment
+        page = ActivityModel.pageIndex(containing: jump.rowID, in: rows)
+        selectionID = jump.rowID
+        store.pendingActivityJump = nil
     }
 
     private func syncSelection() {

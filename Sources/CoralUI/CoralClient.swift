@@ -151,3 +151,93 @@ public struct LiveActivityClient: ActivityReading {
         }.value
     }
 }
+
+/// One read of everything Rules shows, each source with its own problem so one unreadable
+/// source never reads as an empty success. Attribution stays nil when its data could not
+/// be read, which the model reports as Unknown. Everything here only reads.
+public struct RulesSnapshot: Sendable {
+    public var policy: Policy?
+    public var policyProblem: String?
+    public var policyHome = ""
+    public var ownerChoices: [OwnerChoice] = []
+    public var ownerProblem: String?
+    /// True when there is no ledger file at all, as opposed to an empty or damaged one.
+    public var ownerMissing = false
+    public var luluRules: [LuLuRule]?
+    public var luluProblem: String?
+    public var coralRuleIDs: Set<String>?
+    /// The connections LuLu's own rules record as the owner's choices; nil with the
+    /// attribution data above.
+    public var ownerConnections: Set<OwnerConnection>?
+    /// Recorded-event links by exact rule UUID, for the LuLu inspector.
+    public var activityJumps: [String: ActivityJump] = [:]
+
+    public init() {}
+}
+
+/// The typed operations Rules calls, through the same readers the commands use.
+public protocol RulesReading: Sendable {
+    func snapshot() async throws -> RulesSnapshot
+}
+
+/// The real Rules client: the policy file through the same loader `coral policy` uses,
+/// owner choices and Coral's rule ids read-only from the ledger, LuLu's rules read-only
+/// from its archive, and recorded-event links from the same activity readers. Nothing
+/// here writes a policy file, a ledger or a LuLu rule.
+public struct LiveRulesClient: RulesReading {
+    public init() {}
+
+    public func snapshot() async throws -> RulesSnapshot {
+        try await Task.detached(priority: .utility) {
+            let context = try CommandContext.build(dataDirectory: nil)
+            let paths = context.paths
+            var snapshot = RulesSnapshot()
+            snapshot.policyHome = context.home
+            do {
+                snapshot.policy = try CommandSupport.loadPolicy(at: paths.policy, home: context.home)
+            } catch {
+                snapshot.policyProblem = DisplayText.clean("\(error)")
+            }
+            let exists = FileManager.default.fileExists(
+                atPath: paths.database.path(percentEncoded: false))
+            snapshot.ownerMissing = !exists
+            var savedEntries: [LedgerEntry] = []
+            if exists {
+                do {
+                    snapshot.ownerChoices = try LedgerReader.ownerChoices(at: paths.database)
+                } catch {
+                    snapshot.ownerProblem = DisplayText.clean("\(error)")
+                }
+                do {
+                    snapshot.coralRuleIDs = try LedgerReader.coralRuleIDs(at: paths.database)
+                } catch {
+                    snapshot.coralRuleIDs = nil
+                }
+                do {
+                    savedEntries = try LedgerReader.entries(at: paths.database)
+                } catch {
+                    savedEntries = []
+                }
+            }
+            do {
+                let rules = try LuLuRulesFile(path: paths.luluRules.path).rules()
+                snapshot.luluRules = rules
+                if let coralRuleIDs = snapshot.coralRuleIDs {
+                    snapshot.ownerConnections = Set(
+                        RulesArchive.ownerChoices(rules, savedByCoral: coralRuleIDs)
+                            .map(OwnerConnection.init))
+                }
+            } catch {
+                snapshot.luluProblem = DisplayText.clean("\(error)")
+            }
+            var recent: [LogRecord] = []
+            do {
+                recent = try ActivityReader.all(paths: paths).records
+            } catch {
+                recent = []
+            }
+            snapshot.activityJumps = RulesModel.activityJumps(recent: recent, saved: savedEntries)
+            return snapshot
+        }.value
+    }
+}

@@ -22,19 +22,28 @@ public final class CoralStore {
     /// Per-entry history already read for inspectors, and why one could not be read.
     public private(set) var histories: [Int64: [LedgerHistory]] = [:]
     public private(set) var historyProblems: [Int64: String] = [:]
+    /// The last Rules read, kept separate from the other snapshots.
+    public var rules: RulesSnapshot?
+    public private(set) var rulesLoading = false
+    /// An Activity row another screen asked to show, consumed by Activity on appear.
+    public var pendingActivityJump: ActivityJump?
 
     private let client: any OverviewReading
     private let activityClient: any ActivityReading
+    private let rulesClient: any RulesReading
     private var generation = 0
     private var activityGeneration = 0
+    private var rulesGeneration = 0
     private var historyInFlight: Set<Int64> = []
 
     public init(
         client: any OverviewReading = LiveOverviewClient(),
-        activityClient: any ActivityReading = LiveActivityClient()
+        activityClient: any ActivityReading = LiveActivityClient(),
+        rulesClient: any RulesReading = LiveRulesClient()
     ) {
         self.client = client
         self.activityClient = activityClient
+        self.rulesClient = rulesClient
     }
 
     public var presentation: OverviewPresentation {
@@ -125,10 +134,29 @@ public final class CoralStore {
         }
     }
 
-    /// Refreshes Overview and Activity together, for the window Refresh actions.
+    /// Refreshes Overview, Activity and Rules together, for the window Refresh actions.
     public func refreshAll() async {
         await refresh()
         await refreshActivity()
+        await refreshRules()
+    }
+
+    /// Reads everything Rules shows, coalesced by generation like the other refreshes.
+    public func refreshRules() async {
+        rulesGeneration += 1
+        let mine = rulesGeneration
+        rulesLoading = true
+        defer {
+            if mine == rulesGeneration { rulesLoading = false }
+        }
+        do {
+            let fresh = try await rulesClient.snapshot()
+            guard mine == rulesGeneration else { return }
+            rules = fresh
+        } catch {
+            guard mine == rulesGeneration else { return }
+            loadError = "\(error)"
+        }
     }
 
     /// Reads one entry's history for its inspector, once until forced. A failure is
