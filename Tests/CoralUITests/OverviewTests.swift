@@ -42,6 +42,7 @@ private func presentation(_ report: CoralStatusReport) -> OverviewPresentation {
         #expect(result.facts.contains { $0.label == "Judge" && $0.value == "Last answer 42 ms" })
         #expect(result.facts.contains { $0.label == "Listener" && $0.value.contains("Running, last report") })
         #expect(result.offExplanation == nil)
+        #expect(result.missingAccessText == nil)
     }
 
     @Test("eligible off: can turn on and shows the off sentence")
@@ -60,6 +61,7 @@ private func presentation(_ report: CoralStatusReport) -> OverviewPresentation {
 
         #expect(!result.canTurnOn)
         #expect(result.problems.contains { $0.section == .health && $0.blocksTurningOn })
+        #expect(result.missingAccessText?.contains("LuLu access is missing") == true)
     }
 
     @Test("a stale report is unknown, never fine, and blocks turning on")
