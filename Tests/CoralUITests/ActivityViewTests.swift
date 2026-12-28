@@ -292,6 +292,27 @@ private func currentRule(uuid: String) -> [String: LuLuRule] {
     }
 }
 
+@Suite struct ActivityInspectorOpenTests {
+    @Test("Return and double-click open trailing inline, as a sheet below the threshold, or not at all")
+    func inspectorOpenActions() {
+        #expect(
+            ActivityModel.inspectorOpenAction(
+                hasSelection: true, filterFocused: false, inlineInspector: true) == .inline)
+        #expect(
+            ActivityModel.inspectorOpenAction(
+                hasSelection: true, filterFocused: false, inlineInspector: false) == .sheet)
+        #expect(
+            ActivityModel.inspectorOpenAction(
+                hasSelection: false, filterFocused: false, inlineInspector: true) == .none)
+        #expect(
+            ActivityModel.inspectorOpenAction(
+                hasSelection: true, filterFocused: true, inlineInspector: true) == .none)
+        #expect(
+            ActivityModel.inspectorOpenAction(
+                hasSelection: false, filterFocused: true, inlineInspector: false) == .none)
+    }
+}
+
 @Suite struct ActivityScoreWordingTests {
     @Test("scores print as two decimals and clamp only for the bar")
     func scores() {

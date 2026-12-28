@@ -263,9 +263,23 @@ public struct ActivityLayout: Equatable, Sendable {
     }
 }
 
+/// Where opening a row puts the inspector: trailing beside the list, as a sheet below
+/// the wide threshold, or nowhere when nothing may open.
+public enum InspectorOpenAction: Equatable, Sendable {
+    case inline, sheet, none
+}
+
 /// Pure row building, filtering and paging for Activity.
 public enum ActivityModel {
     public static let pageSize = 100
+
+    /// The one decision behind both Return and double-click row opening.
+    public static func inspectorOpenAction(
+        hasSelection: Bool, filterFocused: Bool, inlineInspector: Bool
+    ) -> InspectorOpenAction {
+        if filterFocused || !hasSelection { return .none }
+        return inlineInspector ? .inline : .sheet
+    }
 
     /// Recent-alert rows in record order (newest first as read). Identical lines keep
     /// their place with an occurrence suffix, so twins stay separately selectable.
