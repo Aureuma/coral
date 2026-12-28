@@ -158,10 +158,9 @@ public struct SecuritySigningChecker: SigningChecking {
 
     private static func sliceHashes(at url: URL, primary: SigningInfo) -> [Data] {
         var hashes = primary.codeHashes
-        guard let handle = try? FileHandle(forReadingFrom: url),
-            let header = try? handle.read(upToCount: 8 + 32 * 32)
-        else { return hashes }
-        try? handle.close()
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return hashes }
+        defer { try? handle.close() }
+        guard let header = try? handle.read(upToCount: 8 + 32 * 32) else { return hashes }
         for offset in fatSliceOffsets(in: header) {
             var slice: SecStaticCode?
             let attributes = [kSecCodeAttributeUniversalFileOffset as String: offset] as CFDictionary

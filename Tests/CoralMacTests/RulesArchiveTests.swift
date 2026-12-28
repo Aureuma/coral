@@ -87,4 +87,41 @@ import Testing
         try Data(Self.fixtureBytes()).write(to: url)
         #expect(try LuLuRulesFile(path: url.path()).rules().count == 6)
     }
+
+    @Test("the real file path reads the same archive on every read")
+    func filePathRepeated() throws {
+        let folder = try TemporaryFolder()
+        let url = folder.url.appending(path: "rules.plist")
+        try Data(Self.fixtureBytes()).write(to: url)
+        let source = LuLuRulesFile(path: url.path())
+        for _ in 0..<50 {
+            #expect(try source.rules().count == 6)
+        }
+    }
+
+    @Test("a missing rules file at the real path fails")
+    func filePathMissing() throws {
+        let folder = try TemporaryFolder()
+        let url = folder.url.appending(path: "absent.plist")
+        var failed = false
+        do {
+            _ = try LuLuRulesFile(path: url.path()).rules()
+        } catch {
+            failed = true
+        }
+        #expect(failed)
+    }
+
+    @Test("an oversized file at the real path is refused as too large")
+    func filePathOversized() throws {
+        let folder = try TemporaryFolder()
+        let url = folder.url.appending(path: "rules.plist")
+        try Data().write(to: url)
+        let file = try FileHandle(forWritingTo: url)
+        try file.truncate(atOffset: UInt64(RulesArchive.largestFile + 1))
+        try file.close()
+        #expect(throws: ArchiveError.tooLarge) {
+            _ = try LuLuRulesFile(path: url.path()).rules()
+        }
+    }
 }
