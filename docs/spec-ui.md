@@ -1,7 +1,7 @@
 # UI spec (first slice)
 
 The window is the same locally signed `coral` app the listener runs in. This slice ships
-the launch boundary, Overview, Activity and Rules; Judge, Permissions & Health and
+the launch boundary, Overview, Activity, Rules and Judge; Permissions & Health and
 Updates & Help follow in that order and are placeholders until they land.
 
 ## Launch route
@@ -145,6 +145,38 @@ program or endpoint. An unreadable source shows its error with Retry, never an e
 success; an empty source says which source has no entries. The inspector trails at
 740 pt of detail width and sheets below it, like Activity.
 
+## Judge
+
+Judge (`JudgeView`, `ModelPickerView`) shows the saved primary and optional fallback, the
+configured executable and timeout, and the undecided rule. Each choice opens a searchable
+picker grouped by provider from `omp models --json` through the configured executable
+(the same restricted environment and bounds as the gateway), with the omp role
+(`@judge`), None for the fallback, and typed `provider/model` entry that trims outer
+whitespace and rejects blank segments, embedded whitespace, controls and a missing
+slash; choosing the other choice's model is refused in the picker. A listed model does
+not prove access, and catalog failures keep the selections visible with retry. Nothing
+is rewritten on load.
+
+Choices are a draft held in the store across navigation. Apply writes only through
+`JudgePolicyEdit` (model and fallback values in `[judge]`, reparsed and compared) plus
+`PolicyCommand.use`, the validated replacement the CLI uses, keeping a numbered backup;
+a conflict or refusal keeps the draft and says why. Revert restores the saved choices.
+Before Test Question or Apply the cost notice spells out what may be sent (program name,
+path tail with home shortened, signer, host or address, port, statement and matching
+about text, possibly while off, possibly to a fallback) with the full-explanation link.
+An outage reported by a fresh listener report explains the actual undecided policy;
+neither setting is changed here.
+
+Test Question sends the fixed doctor example (`example.com:443`, unsigned, empty
+statement and about) through the same gateway with the draft selectors, the fallback
+only when the primary does not answer, so the answering selector is known. It shows a
+cancellable progress state, then the answering selector, fallback use and the four
+scores as labeled bars, or a launch/access/timeout/invalid explanation without raw
+provider output, with Retry and Setup (Permissions & Health). Results clear on draft
+edits and stay separate from listener health; testing creates no decision or rule and
+never presses. When the policy is missing or invalid, Judge shows the policy error with
+a link to Rules and disables the model actions.
+
 ## Acceptance cases
 
 Launch (`LaunchRouteTests`): UI-LR-1 any argument is the command line; UI-LR-2 a bare
@@ -186,3 +218,11 @@ detail; UI-RU-4 LuLu grouping by key+path and attribution matrix (active Coral o
 reasons, owner labels, unknown without attribution data); UI-RU-5 segment search; UI-RU-6
 Activity jumps by exact UUID (recent first, empty never); UI-RU-7 read-only owner choices
 through `LedgerReader` (order, expiries, missing reads empty).
+Judge (`JudgeStoreTests`, `JudgeProbeTests`, `ModelCatalogTests`, `JudgePolicyEditTests`):
+UI-JU-1 draft seeding, dirty tracking, revert, and test-result clearing on edits; UI-JU-2
+probe primary/fallback selector reporting and failure categorization (launch, access,
+timeout, invalid); UI-JU-3 catalog parsing (chat only, dedupe, sort) and restricted load;
+UI-JU-4 policy patch (replace/insert/remove fallback, append table, quoted keys, refused
+dotted tables, selector validation, other fields preserved); UI-JU-5 apply success reloads
+saved choices and apply failure keeps the draft with its problem. Picker, outage, invalid
+policy, narrow and keyboard behavior are drive-verified (see qa log).
