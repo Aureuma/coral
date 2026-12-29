@@ -227,6 +227,20 @@ private final class FakeOverviewClient: OverviewReading, @unchecked Sendable {
     }
 }
 
+private func isolatedSectionDefaults() -> UserDefaults {
+    let suite = "coral-section-tests-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defaults.removePersistentDomain(forName: suite)
+    return defaults
+}
+
+@MainActor private func sectionStore(_ defaults: UserDefaults) -> CoralStore {
+    CoralStore(
+        client: FakeOverviewClient(
+            snapshot: OverviewSnapshot(report: healthyReport(), recent: RecentAlerts())),
+        sectionDefaults: defaults)
+}
+
 @Suite @MainActor struct CoralStoreTests {
     @Test("refresh stores the snapshot and clears the error")
     func refreshStores() async throws {
@@ -277,5 +291,38 @@ private final class FakeOverviewClient: OverviewReading, @unchecked Sendable {
 
         #expect(turnedOn)
         #expect(client.calls == [true])
+    }
+
+    @Test("the store starts on the last section only when the preference is on")
+    func startsOnLastSectionOnlyWhenPreferenceOn() {
+        let onDefaults = isolatedSectionDefaults()
+        onDefaults.set(true, forKey: "startOnLastSection")
+        onDefaults.set("rules", forKey: "lastSection")
+        #expect(sectionStore(onDefaults).section == .rules)
+
+        let offDefaults = isolatedSectionDefaults()
+        offDefaults.set("judge", forKey: "lastSection")
+        #expect(sectionStore(offDefaults).section == .overview)
+    }
+
+    @Test("changing section persists it for the next start")
+    func changingSectionPersists() {
+        let defaults = isolatedSectionDefaults()
+        defaults.set(true, forKey: "startOnLastSection")
+        let store = sectionStore(defaults)
+
+        store.section = .health
+
+        #expect(defaults.string(forKey: "lastSection") == "health")
+        #expect(sectionStore(defaults).section == .health)
+    }
+
+    @Test("an unknown saved section starts on Overview")
+    func unknownSavedSectionStartsOnOverview() {
+        let defaults = isolatedSectionDefaults()
+        defaults.set(true, forKey: "startOnLastSection")
+        defaults.set("bogus", forKey: "lastSection")
+
+        #expect(sectionStore(defaults).section == .overview)
     }
 }

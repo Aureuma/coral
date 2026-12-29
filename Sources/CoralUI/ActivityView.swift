@@ -300,6 +300,8 @@ public struct ActivityView: View {
                         .foregroundStyle(verdictTint(row.verdictGroup))
                         .help(row.verdictWord)
                         .accessibilityHidden(true)
+                        .gesture(
+                            TapGesture(count: 2).onEnded { _ = openDetails(layout) })
                 }
                 .width(min: 110, ideal: 140)
                 TableColumn("Program") { row in
@@ -308,6 +310,8 @@ public struct ActivityView: View {
                         .help(row.programPath.isEmpty ? row.programName : row.programPath)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(row.accessibilityLabel)
+                        .gesture(
+                            TapGesture(count: 2).onEnded { _ = openDetails(layout) })
                 }
                 .width(min: 130, ideal: 170)
                 TableColumn("Destination") { row in
@@ -317,22 +321,30 @@ public struct ActivityView: View {
                         .truncationMode(.tail)
                         .help(row.destination)
                         .accessibilityHidden(true)
+                        .gesture(
+                            TapGesture(count: 2).onEnded { _ = openDetails(layout) })
                 }
                 .width(min: 200, ideal: 240)
                 TableColumn("Source") { row in
                     Text(row.source.word)
                         .accessibilityHidden(true)
+                        .gesture(
+                            TapGesture(count: 2).onEnded { _ = openDetails(layout) })
                 }
                 TableColumn("Time") { row in
                     Text(row.timeWord)
                         .font(.callout.monospaced())
                         .accessibilityHidden(true)
+                        .gesture(
+                            TapGesture(count: 2).onEnded { _ = openDetails(layout) })
                 }
                 TableColumn("Rule") { row in
                     Label(row.ruleWord, systemImage: row.ruleSymbol)
                         .lineLimit(2)
                         .help(row.ruleWord)
                         .accessibilityHidden(true)
+                        .gesture(
+                            TapGesture(count: 2).onEnded { _ = openDetails(layout) })
                 }
                 .width(min: 150, ideal: 180)
             }
@@ -344,6 +356,8 @@ public struct ActivityView: View {
                         .foregroundStyle(verdictTint(row.verdictGroup))
                         .help(row.verdictWord)
                         .accessibilityHidden(true)
+                        .gesture(
+                            TapGesture(count: 2).onEnded { _ = openDetails(layout) })
                 }
                 .width(min: 96, ideal: 110)
                 TableColumn("Program") { row in
@@ -352,6 +366,8 @@ public struct ActivityView: View {
                         .help(row.programPath.isEmpty ? row.programName : row.programPath)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(row.accessibilityLabel)
+                        .gesture(
+                            TapGesture(count: 2).onEnded { _ = openDetails(layout) })
                 }
                 .width(min: 120, ideal: 150)
                 TableColumn("Destination") { row in
@@ -443,12 +459,16 @@ public struct ActivityView: View {
     }
 
     private func openDetails(_ layout: ActivityLayout) -> KeyPress.Result {
-        if filterFocused { return .ignored }
-        guard selectionRow != nil else { return .ignored }
-        if layout.inlineInspector {
+        switch ActivityModel.inspectorOpenAction(
+            hasSelection: selectionRow != nil, filterFocused: filterFocused,
+            inlineInspector: layout.inlineInspector)
+        {
+        case .inline:
             store.inspectorShown = true
-        } else {
+        case .sheet:
             sheetPresented = true
+        case .none:
+            return .ignored
         }
         return .handled
     }

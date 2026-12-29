@@ -1,5 +1,19 @@
 # Changelog
 
+## [v0.7.0] - 2026-12-29
+
+### Added
+
+- Added double-clicking a row in Activity to open its details, as pressing Return already did: inline beside the list on a wide window, and as a sheet on a narrow one.
+
+### Changed
+
+- Started the Coral window on the last section you used when the start-on-last-section setting was on. With it off, or with an unknown saved section, the window started on Overview as before.
+
+### Fixed
+
+- Fixed the judge gateway's idle watch churning for as long as a judge session lived: a cancelled idle sleep no longer re-armed the watch and cancelled the sleeper that replaced it, so the listener no longer kept growing toward the watchdog's memory limit while idle.
+
 ## [v0.6.0] - 2026-12-28
 
 ### Changed

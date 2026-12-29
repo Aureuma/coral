@@ -5,7 +5,7 @@ import SwiftUI
 /// never duplicated here; the buttons go to the sections that own them.
 public struct CoralSettingsView: View {
     @Bindable var store: CoralStore
-    @AppStorage("startOnLastSection") private var startOnLastSection = false
+    @AppStorage(CoralStore.startOnLastSectionKey) private var startOnLastSection = false
     @Environment(\.openWindow) private var openWindow
 
     public init(store: CoralStore) {

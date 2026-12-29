@@ -287,6 +287,19 @@ struct JudgeGatewayTests {
         await rig.gateway.shutdown()
     }
 
+    /// A real clock that counts sleeps. A cancelled sleep must stay cancelled: the watched
+    /// successor is the only sleeper that may ever fire.
+    final class CountingClock: MonotonicClock, @unchecked Sendable {
+        private let real = SystemMonotonicClock()
+        let sleeps = Locked(0)
+        var now: Instant { real.now }
+        var uptimeTicks: UInt64 { real.uptimeTicks }
+        func sleep(until deadline: Instant) async throws {
+            sleeps.update { $0 += 1 }
+            try await real.sleep(until: deadline)
+        }
+    }
+
     @Test("C10.9: the second request uses the same process")
     func sameProcessReused() async throws {
         let rig = try Rig()
@@ -296,6 +309,22 @@ struct JudgeGatewayTests {
         try #require(scores(of: first[0]) != nil)
         try #require(scores(of: second[0]) != nil)
         try #require(rig.pids().count == 1)
+        await rig.gateway.shutdown()
+    }
+
+    @Test("C10.31: re-arming the idle watch does not cancel-and-replace sleepers forever")
+    func idleRearmDoesNotLoop() async throws {
+        // The idle sleeper used to fall through after a cancelled sleep: its expiry call
+        // re-armed the watch, cancelling the successor, whose own expiry cancelled the
+        // next — a self-sustaining task churn that grew the listener until the watchdog
+        // ended it. A healthy gateway arms a handful of sleeps per request, then parks.
+        let clock = CountingClock()
+        let rig = try Rig(waitLimit: .seconds(10), idleLimit: .seconds(60), clock: clock)
+        try rig.setMode("answer")
+        let outcomes = await rig.gateway.judge([judgeQuery()])
+        try #require(scores(of: outcomes[0]) != nil)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(clock.sleeps.value < 25)
         await rig.gateway.shutdown()
     }
 

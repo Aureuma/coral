@@ -593,7 +593,14 @@ public actor JudgeGateway: Judge {
         let deadline = lastActivity.advanced(by: idleLimit)
         let clock = clock
         idleTask = Task.detached(priority: .utility) { [weak self] in
-            try? await clock.sleep(until: deadline)
+            // A cancelled sleep means a newer armIdle owns the watch: returning here is
+            // what stops it. Falling through would call idleExpired, whose re-arm cancels
+            // this task's successor, and each cancelled sleeper would cancel the next.
+            do {
+                try await clock.sleep(until: deadline)
+            } catch {
+                return
+            }
             await self?.idleExpired(generation: generation)
         }
     }
